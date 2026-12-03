@@ -17,7 +17,7 @@
   --bg:light-dark(#F6F1E7,#0B1F27);--card:light-dark(#FFFDF8,#10303B);--sunk:light-dark(#EEE7D8,#153A46);
   --line:light-dark(#E3DAC8,#22505E);--ink:light-dark(#1F1E24,#F6F1E7);--mut:light-dark(#55535A,#A9BCC0);
   --acc:light-dark(#004257,#C9EBD9);--on:light-dark(#FFFDF8,#00303F);--cost:light-dark(#C4553A,#F2A58E);
-  --good:light-dark(#1E6B4E,#8FD9B4);--bad:light-dark(#A84B34,#F8A08A);--warnbg:light-dark(#FBE7A1,#3A3416);--warn:light-dark(#6B4600,#FBE7A1);
+  --good:light-dark(#1E6B4E,#8FD9B4);--goodbg:light-dark(#DDF1E5,#173F33);--badbg:light-dark(#FBE1D9,#4A2A22);--hero:light-dark(#004257,#0F3A47);--hink:#F6F1E7;--hmut:#B9CDD2;--hcard:rgba(255,255,255,.08);--bad:light-dark(#A84B34,#F8A08A);--warnbg:light-dark(#FBE7A1,#3A3416);--warn:light-dark(#6B4600,#FBE7A1);
   --f-d:"Young Serif",Georgia,serif;--f-b:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -79,6 +79,43 @@ body.anon .tabs{display:none}
 .chk{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}.chk b{display:block;font-size:18px}
 tr.flag td{background:var(--warnbg)}td select{min-height:36px;font-size:14px;padding:0 8px;width:auto;max-width:220px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.hero{background:var(--hero);color:var(--hink);border-radius:20px;padding:clamp(18px,3vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(16px,3vw,36px);align-items:stretch}
+.hero h2{font-size:clamp(26px,3.6vw,40px);line-height:1.08;color:var(--hink)}
+.hero .sub{color:var(--hmut);margin:8px 0 0;max-width:46ch}
+.hero .big{font:700 clamp(34px,5vw,52px)/1 var(--f-b);letter-spacing:-.02em;margin-top:18px}
+.hero .big small{display:block;font-size:14px;font-weight:600;color:var(--hmut);letter-spacing:0;margin-bottom:6px}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;margin-top:14px}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.safe{background:#1E6B4E33;color:#9FE3C2}.pill.watch{background:#FBE7A133;color:#FBE7A1}.pill.danger{background:#F8A08A33;color:#FFB4A2}
+.hstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.hstats div{background:var(--hcard);border-radius:12px;padding:10px 12px}.hstats b{display:block;font-size:18px}.hstats span{font-size:12px;color:var(--hmut)}
+.proj{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:280px}.proj h3{font:600 15px var(--f-b);color:var(--hink)}
+.proj .fig{position:relative;min-height:220px}.proj svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.proj .leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--hmut)}.proj .leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.grid2c{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+.att{display:grid;gap:10px}
+.ac{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.ac .d{width:10px;height:10px;border-radius:50%;margin-top:6px}.ac.bad .d{background:var(--bad)}.ac.warn .d{background:#C08A10}.ac.good .d{background:var(--good)}.ac.info .d{background:var(--mut)}
+.ac strong{display:block;font-size:15px}.ac p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.ac .go{white-space:nowrap}
+.sim{display:grid;gap:12px}.sim label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:34px;padding:0 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.chip:hover{border-color:var(--acc)}
+.verdict{border-radius:14px;padding:14px 16px;display:grid;gap:4px}.verdict strong{font-size:17px}.verdict p{margin:0;font-size:14px}
+.verdict.yes{background:var(--goodbg);color:var(--good)}.verdict.maybe{background:var(--warnbg);color:var(--warn)}.verdict.no{background:var(--badbg);color:var(--bad)}
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.vgrid div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.vgrid b{display:block}.vgrid span{font-size:12px;color:var(--mut)}
+.mbars{display:grid;gap:12px}.mrow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 145px;gap:10px;align-items:center}
+.mtrack{height:12px;background:var(--sunk);border-radius:4px;overflow:hidden}.mfill{height:100%;border-radius:0 4px 4px 0}
+.mrow .v{text-align:right;font-variant-numeric:tabular-nums}.mrow .v small{display:block;font-size:12px;color:var(--mut)}
+.srch{position:relative;flex:1 1 180px;max-width:250px}.srch input{min-height:40px;border-radius:999px;padding:0 14px 0 36px;font-size:15px;background:var(--card)}
+.srch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut);pointer-events:none}
+.sres{position:absolute;top:calc(100% + 6px);right:0;width:min(560px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:15;padding:8px}
+.sres h4{margin:10px 8px 4px;font:600 12px var(--f-b);color:var(--mut)}.sres button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer}
+.sres button:hover,.sres button:focus-visible{background:var(--sunk)}.sres .tot{margin:4px 8px 8px;font-size:13px;color:var(--mut)}
+body.anon .srch{display:none}
+@media(max-width:900px){.hero,.grid2c{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{position:static}.hstats,.vgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mrow{grid-template-columns:minmax(0,1fr) auto}.mrow .mtrack{grid-column:1/-1;grid-row:2}.srch{max-width:none;order:3;flex-basis:100%}}
+@media(prefers-reduced-motion:no-preference){.hero .big{animation:rise .5s ease-out}@keyframes rise{from{opacity:0;transform:translateY(6px)}}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:30}
 @media(max-width:600px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tab{flex:none;padding:0 12px}.sticky td:first-child{min-width:130px}table{font-size:14px}.chart{gap:4px;height:220px}.col .pl{display:none}.xl{gap:4px;font-size:12px}th,td{padding:8px}}
 </style>
@@ -92,7 +129,8 @@ tr.flag td{background:var(--warnbg)}td select{min-height:36px;font-size:14px;pad
     <button class="tab" role="tab" data-tab="team">Team</button>
     <button class="tab" role="tab" data-tab="expenses">Expenses</button>
   </nav>
-  <span id="acct" hidden><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></span>
+  <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
+  <span id="acct" hidden><button class="row-btn" id="pw" title="Change password">Password</button><button class="row-btn" id="out">Sign out</button></span>
 </div></header>
 <main id="app"><p class="empty">Loading your ledger…</p></main>
 <div id="sheet"></div>
@@ -134,30 +172,113 @@ async function loadAll(){
 }
 
 /* ---------- overview ---------- */
+const plural=(k,w)=>k+" "+w+(k===1?"":"s");
+const MON_S=m=>new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString("en-IN",{month:"short"});
+const addM=(m,k)=>{const d=new Date(+m.slice(0,4),+m.slice(5,7)-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
+S.sim=S.sim||{cost:"",eur:""};
+function stats(){
+  const ms=months(),A=m=>S.actuals[m];const l3=ms.slice(-3),p3=ms.slice(-6,-3),l6=ms.slice(-6);
+  const sum=(arr,f)=>arr.reduce((a,m)=>a+n(f(A(m))),0);
+  const avgI=l3.length?sum(l3,x=>x.income)/l3.length:0,avgC=l3.length?sum(l3,x=>x.expenses)/l3.length:0;
+  const pI=p3.length?sum(p3,x=>x.income)/p3.length:0,pC=p3.length?sum(p3,x=>x.expenses)/p3.length:0;
+  const cash=n(S.settings.cash),fixed=payroll()+monthlyExp(),net=avgI-avgC;
+  const cover=fixed?cash/fixed:0,runway=net<0?cash/(-net):Infinity;
+  const status=cover<1||runway<3?"danger":cover<2.5||net<0?"watch":"safe";
+  const rate=n((S.settings.fx||{}).EUR)||105;
+  return {ms,l3,p3,l6,avgI,avgC,pI,pC,cash,fixed,net,cover,runway,status,rate,
+    m3:avgI?(avgI-avgC)/avgI*100:0,mp3:pI?(pI-pC)/pI*100:0,inc6:sum(l6,x=>x.income),pr6:sum(l6,x=>x.profit)};
+}
+function attention(st){
+  const out=[],today=new Date(),lastM=addM(today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0"),-1);
+  const bm=Object.keys(S.bank).sort().slice(-3);let tc=0,ta=0;
+  bm.forEach(m=>(S.bank[m].txns||[]).forEach(t=>{if(/confirm|unknown/i.test(t[3])||/to confirm/i.test(t[1])){tc++;ta+=Math.abs(n(t[2]))}}));
+  if(st.cover<1)out.push(["bad","Cash covers less than a month",`${money(st.cash,1)} in the bank vs ${money(st.fixed,1)} of fixed costs a month. Chase WMI's payment and hold new spending.`,null]);
+  else if(st.cover<2.5)out.push(["warn",`Cash covers ${st.cover.toFixed(1)} months of fixed costs`,`Aim for 3 months (${money(st.fixed*3,1)}). You need ${money(st.fixed*3-st.cash,1)} more in the bank.`,null]);
+  if(st.net<0)out.push(["bad",`Spending ${money(-st.net,1)} a month more than you earn`,`At this pace the bank lasts about ${st.runway.toFixed(1)} months. Try the calculator to see what fixes it.`,null]);
+  const inv=st.l6.flatMap(m=>S.actuals[m].incomeLines||[]);const tot=inv.reduce((a,l)=>a+n(l[1]),0);const wmi=inv.filter(l=>/we make it|wmi/i.test(l[0])).reduce((a,l)=>a+n(l[1]),0);
+  if(tot&&wmi/tot>.6)out.push(["warn",`${Math.round(wmi/tot*100)}% of income comes from WMI`,"If WMI slows down, so does Growfast. One more steady client would make the business much safer.",null]);
+  if(st.p3.length&&st.m3<st.mp3-3)out.push(["warn",`Margin fell from ${pct(st.mp3)} to ${pct(st.m3)}`,"Compared with the 3 months before. Check which costs grew below.",null]);
+  else if(st.p3.length&&st.m3>st.mp3+3)out.push(["good",`Margin up from ${pct(st.mp3)} to ${pct(st.m3)}`,"Compared with the 3 months before.",null]);
+  const fx=st.l6.reduce((a,m)=>a+(S.actuals[m].cats||[]).flatMap(c=>c.lines||[]).filter(l=>/foreign exchange/i.test(l[0])).reduce((s,l)=>s+n(l[1]),0),0);
+  if(fx>20000)out.push(["warn",`${money(fx,1)} lost on euro conversion`,`Over the last ${plural(st.l6.length,"month")}. Compare your bank's EUR rate with Wise, Skydo or Razorpay MoneySaver.`,null]);
+  if(tc)out.push(["warn",plural(tc,"payment")+" still to confirm",`${money(ta,1)} in the last ${plural(bm.length,"statement")}. Name them so the books are complete.`,["books","bank"]]);
+  const est=st.ms.filter(m=>S.actuals[m].basis);if(est.length)out.push(["info",`${est.map(fmtYM).join(", ")} ${est.length>1?"are":"is"} estimated`,"Replace with the accountant's P&L when it arrives, for exact figures.",["books","pl"]]);
+  if(!S.invoices[lastM]&&!(S.actuals[lastM]&&!S.actuals[lastM].basis))out.push(["info",`Upload the ${MON_S(lastM)} invoice`,"So last month's income shows up straight away.",["books","up"]]);
+  if(!S.bank[lastM])out.push(["info",`Upload the ${MON_S(lastM)} bank statement`,"Updates your cash and checks every payment.",["books","up"]]);
+  if(!out.length)out.push(["good","All clear","Nothing needs your attention right now.",null]);
+  return out;
+}
+function simulate(st){
+  const cost=n(S.sim.cost),eur=n(S.sim.eur),add=eur*st.rate;
+  const net2=st.net-cost+add,inc2=st.avgI+add,m2=inc2?net2/inc2*100:0;
+  const cash6=st.cash+net2*6,run2=net2<0?st.cash/(-net2):Infinity;
+  const hours=cost>0?cost/(28*st.rate):0;
+  let cls,title,text;
+  if(!cost&&!eur){cls="";title="";text=""}
+  else if(net2>=0&&st.cash+Math.min(0,net2)*3>=st.fixed){cls="yes";title=cost?"Yes, you can afford it":"That makes the business stronger";text=`You'd still keep ${money(net2,1)} a month (${pct(m2)} margin) and have about ${money(cash6,1)} in 6 months.`}
+  else if(net2>=0){cls="maybe";title="Only just";text=`Profitable at ${money(net2,1)} a month, but your cash cushion stays thin. Wait until the bank holds ${money(st.fixed*2,1)}.`}
+  else if(run2>=6){cls="maybe";title="Only if income grows";text=`You'd lose ${money(-net2,1)} a month. Bill about ${Math.ceil(-net2/(28*st.rate))} more hours a month at €28 and it pays for itself.`}
+  else{cls="no";title="Not yet";text=`You'd lose ${money(-net2,1)} a month and the bank would run dry in about ${run2.toFixed(1)} months.`}
+  return {cost,eur,add,net2,m2,cash6,hours,cls,title,text};
+}
 function viewOverview(){
-  const ms=months();const cash=n(S.settings.cash);const fixed=payroll()+monthlyExp();
-  const last3=ms.slice(-3).map(m=>S.actuals[m]),last6=ms.slice(-6).map(m=>S.actuals[m]);
-  const avgI=last3.reduce((a,x)=>a+n(x.income),0)/(last3.length||1),avgC=last3.reduce((a,x)=>a+n(x.expenses),0)/(last3.length||1);
-  const inc6=last6.reduce((a,x)=>a+n(x.income),0),pr6=last6.reduce((a,x)=>a+n(x.profit),0);
-  const cover=fixed?cash/fixed:0;
-  const title=!ms.length?"Add your figures to get started":avgI>=avgC?`You earn more than you spend: ${money(avgI-avgC,1)} left over a month`:`You spend ${money(avgC-avgI,1)} a month more than you earn`;
-  let h=`<section class="head"><div><h2>${esc(title)}</h2><p>${ms.length?`Average of the last ${last3.length} months (${fmtYM(ms[Math.max(0,ms.length-3)])} – ${fmtYM(ms[ms.length-1])}), from your accountant's books.`:"Your P&amp;L months will show here."}</p></div></section>
-  <div class="kpis">
-    <div class="kpi"><span class="l">Cash in bank</span><span class="v num">${money(cash,1)}</span><span class="s">Covers ${cover.toFixed(1)} months of fixed costs${S.settings.cashDate?` · ${esc(S.settings.cashDate)}`:""}</span><button class="edit" data-act="cash">Update balance</button></div>
-    <div class="kpi"><span class="l">Income a month</span><span class="v num">${money(avgI,1)}</span><span class="s">Last 3 months average</span></div>
-    <div class="kpi"><span class="l">Costs a month</span><span class="v num">${money(avgC,1)}</span><span class="s">Fixed: ${money(fixed,1)} (team ${money(payroll(),1)} + expenses ${money(monthlyExp(),1)})</span></div>
-    <div class="kpi"><span class="l">Profit, last ${last6.length} months</span><span class="v num ${pr6<0?"neg":"pos"}">${money(pr6,1)}</span><span class="s">${pct(inc6?pr6/inc6*100:0)} of income</span></div>
-  </div>`;
-  if(ms.length){
-    const show=ms.slice(-8),mx=Math.max(...show.map(m=>Math.max(n(S.actuals[m].income),n(S.actuals[m].expenses))),1);
-    h+=`<section class="card"><div class="head" style="margin-bottom:8px"><h3>Income vs costs by month</h3><div class="key"><span><i style="background:var(--acc)"></i>Income</span><span><i style="background:var(--cost)"></i>Costs</span></div></div>
+  const st=stats();
+  if(!st.ms.length)return `<section class="card empty">No figures yet. Upload a bank statement or the accountant's P&amp;L in Books.</section>`;
+  const sim=simulate(st);
+  const title=st.net>=0?`You keep ${money(st.net,1)} a month`:`You're short ${money(-st.net,1)} a month`;
+  const statusTxt={safe:"Safe",watch:"Watch closely",danger:"Act now"}[st.status];
+  let h=`<section class="hero" aria-label="Cash position">
+    <div><h2>${esc(title)}</h2><p class="sub">Average of ${fmtYM(st.l3[0])} – ${fmtYM(st.l3[st.l3.length-1])}: ${money(st.avgI,1)} in, ${money(st.avgC,1)} out.</p>
+      <div class="big num"><small>Cash in bank${S.settings.cashDate?` · ${esc(S.settings.cashDate)}`:""}</small>${money(st.cash,1)}</div>
+      <span class="pill ${st.status}"><i></i>${statusTxt}: covers ${st.cover.toFixed(1)} months of fixed costs</span>
+      <div class="hstats"><div><b class="num">${money(st.fixed,1)}</b><span>Fixed costs a month</span></div><div><b class="num">${pct(st.m3)}</b><span>Profit margin</span></div><div><b class="num">${money(st.pr6,1)}</b><span>Profit, last ${plural(st.l6.length,"month")}</span></div></div>
+      <button class="edit" data-act="cash" style="color:var(--hink);margin-top:12px">Update bank balance</button></div>
+    <div class="proj"><h3>Cash over the next 6 months</h3><div class="fig" id="projfig"><svg id="projsvg" role="img" aria-label="Projected cash for the next 6 months"></svg></div>
+      <div class="leg"><span><i style="background:#9FE3C2"></i>At today's pace</span>${sim.cls?`<span><i style="background:#FBE7A1"></i>With your change</span>`:""}<span><i style="background:#FFB4A2"></i>1 month of fixed costs</span></div></div>
+  </section>`;
+  const att=attention(st);
+  h+=`<div class="grid2c"><section class="card"><div class="head" style="margin-bottom:12px"><h3>Needs your attention</h3><span class="tag">${plural(att.length,"item")}</span></div><div class="att">${att.map(([lv,t,d,go])=>`<div class="ac ${lv}"><span class="d"></span><div><strong>${esc(t)}</strong><p>${esc(d)}</p></div>${go?`<button class="row-btn go" data-act="goto" data-tab="${go[0]}" data-v="${go[1]}">Open</button>`:"<span></span>"}</div>`).join("")}</div></section>
+  <section class="card sim"><div class="head"><h3>Can we afford it?</h3><button class="row-btn" data-act="simReset">Clear</button></div>
+    <label>New monthly cost (₹)<input id="simCost" type="number" inputmode="numeric" min="0" placeholder="e.g. 35000 for a new developer" value="${esc(S.sim.cost)}"></label>
+    <div class="chips">${[["New developer",35000],["Senior dev",60000],["Designer",30000],["Bigger office",+20000],["Ads budget",15000]].map(([l,v])=>`<button class="chip" data-act="simSet" data-k="cost" data-v="${v}">${l} ₹${inr.format(v)}</button>`).join("")}</div>
+    <label>Extra monthly income (€)<input id="simEur" type="number" inputmode="numeric" min="0" placeholder="e.g. 1000" value="${esc(S.sim.eur)}"></label>
+    <div class="chips">${[["+40 hours at €28",1120],["+80 hours",2240],["New retainer",1500],["Fixed project",2850]].map(([l,v])=>`<button class="chip" data-act="simSet" data-k="eur" data-v="${v}">${l} · €${inr.format(v)}</button>`).join("")}</div>
+    ${sim.cls?`<div class="verdict ${sim.cls}"><strong>${esc(sim.title)}</strong><p>${esc(sim.text)}</p></div>
+    <div class="vgrid"><div><b class="num">${money(sim.net2,1)}</b><span>Left each month</span></div><div><b class="num">${money(sim.cash6,1)}</b><span>Cash in 6 months</span></div><div><b class="num">${sim.cost?Math.ceil(sim.hours):"–"}</b><span>Billable hours at €28 that pay for it</span></div></div>`:`<p class="tag">Type a cost (a hire, a tool, rent) and any income it brings. You'll see straight away whether you can afford it.</p>`}
+  </section></div>`;
+  // money flow
+  const show=st.ms.slice(-8),mx=Math.max(...show.map(m=>Math.max(n(S.actuals[m].income),n(S.actuals[m].expenses))),1);
+  const g=k=>st.l3.reduce((a,m)=>a+catTotal(S.actuals[m],k),0)/(st.l3.length||1),gp=k=>st.p3.length?st.p3.reduce((a,m)=>a+catTotal(S.actuals[m],k),0)/st.p3.length:null;
+  const COLS2={salaries:"var(--acc)",professional:"#D9643F",rent:"#1E9E7A",software:"#C08A10",other:"#7A68D6"};const gmax=Math.max(...CATS.map(([k])=>g(k)),1);
+  h+=`<div class="grid2c"><section class="card"><div class="head" style="margin-bottom:8px"><h3>Income vs costs by month</h3><div class="key"><span><i style="background:var(--acc)"></i>Income</span><span><i style="background:var(--cost)"></i>Costs</span></div></div>
     <div class="chart" role="img" aria-label="Monthly income and costs">${show.map(m=>{const a=S.actuals[m],p=n(a.profit);return `<div class="col" title="${fmtYM(m)}: income ${money(a.income)}, costs ${money(a.expenses)}, ${p<0?"loss":"profit"} ${money(p)}"><span class="pl num ${p<0?"neg":"pos"}">${money(p,1)}</span><div class="bar i" style="height:${(n(a.income)/mx*100).toFixed(1)}%"></div><div class="bar c" style="height:${(n(a.expenses)/mx*100).toFixed(1)}%"></div></div>`}).join("")}</div>
-    <div class="xl">${show.map(m=>`<span>${fmtYM(m)}${S.actuals[m].basis?"*":""}</span>`).join("")}</div>
-    <p class="tag" style="margin:10px 0 0">Number above each month = profit or loss.${show.some(m=>S.actuals[m].basis)?" * Estimated from the bank statement until the accountant's P&amp;L arrives.":""}</p></section>`;
-  }
+    <div class="xl">${show.map(m=>`<span>${MON_S(m)}${S.actuals[m].basis?"*":""}</span>`).join("")}</div>
+    <p class="tag" style="margin:10px 0 0">Number above each month = profit or loss.${show.some(m=>S.actuals[m].basis)?" * Estimated until the accountant's P&amp;L arrives.":""}</p></section>
+  <section class="card"><div class="head" style="margin-bottom:12px"><h3>Where the money goes</h3><span class="tag">Monthly average, last ${plural(st.l3.length,"month")}</span></div><div class="mbars">${CATS.map(([k,l])=>{const v=g(k),p=gp(k),ch=p?(v-p)/p*100:null;
+    return `<div class="mrow"><span>${esc(l)}</span><div class="mtrack"><div class="mfill" style="width:${(v/gmax*100).toFixed(1)}%;background:${COLS2[k]}"></div></div><span class="v num">${money(v,1)}<small>${pct(st.avgI?v/st.avgI*100:0)} of income${ch!=null&&Math.abs(ch)>=5?` · <span class="${ch>0?"neg":"pos"}">${ch>0?"▲":"▼"}${Math.abs(ch).toFixed(0)}%</span>`:""}</small></span></div>`}).join("")}</div>
+    <p class="tag" style="margin:12px 0 0">Arrows compare with the 3 months before.</p></section></div>`;
   return h;
 }
-
+function drawProj(){
+  const svg=document.getElementById("projsvg");if(!svg)return;const st=stats(),sim=simulate(st);
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const start=st.ms[st.ms.length-1]||"2026-01",labels=[...Array(7)].map((_,i)=>i?MON_S(addM(start,i)):"Now");
+  const a=[...Array(7)].map((_,i)=>st.cash+st.net*i),b=sim.cls?[...Array(7)].map((_,i)=>st.cash+sim.net2*i):null;
+  const vals=[...a,...(b||[]),st.fixed,0];const lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.12||1;const y0=lo-pad,y1=hi+pad;
+  const L=8,R=W-8,T=8,B=H-24,x=i=>L+(R-L)*i/6,y=v=>B-(v-y0)/(y1-y0)*(B-T);
+  const path=arr=>arr.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
+  const narrow=W<420;
+  svg.innerHTML=`<line x1="${L}" x2="${R}" y1="${y(0)}" y2="${y(0)}" stroke="#B9CDD2" stroke-opacity=".4"/>
+  <line x1="${L}" x2="${R}" y1="${y(st.fixed)}" y2="${y(st.fixed)}" stroke="#FFB4A2" stroke-dasharray="4 4" stroke-width="1.5"/>
+  <path d="${path(a)} L${x(6)},${y(Math.max(y0,0))} L${x(0)},${y(Math.max(y0,0))}Z" fill="#9FE3C2" fill-opacity=".12"/>
+  <path d="${path(a)}" fill="none" stroke="#9FE3C2" stroke-width="2.5" stroke-linejoin="round"/>
+  ${b?`<path d="${path(b)}" fill="none" stroke="#FBE7A1" stroke-width="2.5" stroke-dasharray="6 5"/>`:""}
+  ${a.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===0||i===6?4:2.5}" fill="#9FE3C2"/>`).join("")}
+  <text x="${x(6)}" y="${y(a[6])-10}" text-anchor="end" fill="#F6F1E7" font-size="13" font-weight="700">${money(a[6],1)}</text>
+  ${b?`<text x="${x(6)}" y="${y(b[6])+(b[6]<a[6]?18:-10)}" text-anchor="end" fill="#FBE7A1" font-size="13" font-weight="700">${money(b[6],1)}</text>`:""}
+  ${labels.map((l,i)=>narrow&&i%2?"":`<text x="${x(i)}" y="${H-4}" text-anchor="${i===0?"start":i===6?"end":"middle"}" fill="#B9CDD2" font-size="12">${l}</text>`).join("")}
+  ${y0<0?`<text x="${L}" y="${y(0)-4}" fill="#B9CDD2" font-size="11">₹0</text>`:""}`;
+}
 /* ---------- books ---------- */
 function viewBooks(){
   const seg=`<div class="seg" role="group" aria-label="View"><button data-act="bv" data-v="pl" aria-pressed="${S.bookView==="pl"}">P&amp;L</button><button data-act="bv" data-v="bank" aria-pressed="${S.bookView==="bank"}">Bank</button></div>`;
@@ -367,7 +488,9 @@ function render(){
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
   app.innerHTML=({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses}[S.tab])();
+  if(S.tab==="overview")drawProj();
 }
+const projRO=new ResizeObserver(()=>drawProj());projRO.observe(document.getElementById("app"));
 document.querySelector(".tabs").addEventListener("click",e=>{const t=e.target.closest(".tab");if(!t)return;S.tab=t.dataset.tab;try{localStorage.setItem("ledger-tab",S.tab)}catch(_){}render();window.scrollTo(0,0)});
 app.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
   if(k==="cat"){S.open=S.open===a.dataset.k?null:a.dataset.k;render()}
@@ -377,6 +500,9 @@ app.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)re
   else if(k==="editE")openSheet("e",a.dataset.id);
   else if(k==="cash")openCash();
   else if(k==="upOpen"){S.up={stage:"pick"};render()}
+  else if(k==="goto"){S.tab=a.dataset.tab;if(a.dataset.v==="up"){S.up={stage:"pick"}}else if(a.dataset.v)S.bookView=a.dataset.v;render();window.scrollTo(0,0)}
+  else if(k==="simSet"){S.sim[a.dataset.k]=a.dataset.v;render();document.getElementById(a.dataset.k==="cost"?"simCost":"simEur")?.focus({preventScroll:true})}
+  else if(k==="simReset"){S.sim={cost:"",eur:""};render()}
   else if(k==="upClose"){S.up=null;render()}
   else if(k==="upSaveBank")saveBank();
   else if(k==="upSaveInv")saveInv();
@@ -385,7 +511,8 @@ app.addEventListener("change",e=>{const t=e.target;
   if(t.dataset.up)handleFile(t.dataset.up,t.files[0]);
   else if(t.dataset.i!=null&&S.up&&S.up.tx){const x=S.up.tx[+t.dataset.i];x.cat=t.value;x.changed=true;const k=keyOf(x.party);S.up.tx.forEach(y=>{if(y!==x&&y.cat==="To confirm"&&keyOf(y.party)===k){y.cat=t.value;y.changed=true}});render()}
 });
-app.addEventListener("input",e=>{const t=e.target;if(t.dataset.f&&S.up){S.up[t.dataset.f]=t.value;const b=app.querySelector("[data-act=upSaveInv]");if(b)b.disabled=!(S.up.month&&n(S.up.eur))}});
+app.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="simCost"||t.id==="simEur"){S.sim[t.id==="simCost"?"cost":"eur"]=t.value;const pos=t.selectionStart;render();const el=document.getElementById(t.id);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(pos,pos)}catch(_){}}return}if(t.dataset.f&&S.up){S.up[t.dataset.f]=t.value;const b=app.querySelector("[data-act=upSaveInv]");if(b)b.disabled=!(S.up.month&&n(S.up.eur))}});
 app.addEventListener("dragover",e=>{const d=e.target.closest(".drop");if(d){e.preventDefault();d.classList.add("over")}});
 app.addEventListener("dragleave",e=>{const d=e.target.closest(".drop");if(d)d.classList.remove("over")});
 app.addEventListener("drop",e=>{const d=e.target.closest(".drop");if(!d)return;e.preventDefault();handleFile(d.dataset.drop,e.dataTransfer.files[0])});
@@ -404,6 +531,31 @@ sb.auth.onAuthStateChange((ev,session)=>{
 });
 sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session)});
 document.getElementById("out").addEventListener("click",()=>sb.auth.signOut());
+/* ---------- search ---------- */
+const qEl=document.getElementById("q"),sres=document.getElementById("sres");
+function doSearch(){
+  const q=qEl.value.trim().toLowerCase();if(q.length<2){sres.hidden=true;return}
+  const tx=[];Object.keys(S.bank).sort().reverse().forEach(m=>(S.bank[m].txns||[]).forEach(t=>{if((t[1]+" "+t[3]).toLowerCase().includes(q))tx.push([m,...t])}));
+  const ppl=Object.entries(S.people).filter(([,p])=>(p.name+" "+(p.role||"")).toLowerCase().includes(q));
+  const ex=Object.entries(S.expenses).filter(([,e])=>(e.name+" "+e.category).toLowerCase().includes(q));
+  const pl=[];months().forEach(m=>(S.actuals[m].cats||[]).forEach(c=>(c.lines||[]).forEach(l=>{if(String(l[0]).toLowerCase().includes(q)&&n(l[1]))pl.push([m,l[0],n(l[1])])})));
+  const out=tx.filter(t=>n(t[3])<0).reduce((a,t)=>a-n(t[3]),0),inn=tx.filter(t=>n(t[3])>0).reduce((a,t)=>a+n(t[3]),0);
+  let h="";
+  if(ppl.length)h+=`<h4>People</h4>${ppl.slice(0,5).map(([id,p])=>`<button data-s="p" data-id="${esc(id)}"><span><strong>${esc(p.name)}</strong> <span class="tag">${esc(p.role||"")}</span></span><span class="num">${p.salary?money(p.salary)+"/mo":"Freelancer"}</span></button>`).join("")}`;
+  if(ex.length)h+=`<h4>Expenses</h4>${ex.slice(0,5).map(([id,e])=>`<button data-s="e" data-id="${esc(id)}"><span>${esc(e.name)}</span><span class="num">${money(e.amount)}</span></button>`).join("")}`;
+  if(tx.length)h+=`<h4>Bank payments</h4><p class="tot">${plural(tx.length,"payment")}${out?` · ${money(out)} paid out`:""}${inn?` · ${money(inn)} received`:""}</p>${tx.slice(0,25).map(t=>`<button data-s="b" data-m="${t[0]}"><span><span class="tag">${esc(new Date(t[1]+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"2-digit"}))}</span> ${esc(t[2])}</span><span class="num ${n(t[3])>0?"pos":""}">${money(t[3])}</span></button>`).join("")}`;
+  if(pl.length)h+=`<h4>In the P&amp;L</h4><p class="tot">${money(pl.reduce((a,x)=>a+x[2],0))} across ${plural(new Set(pl.map(x=>x[0])).size,"month")}</p>${pl.slice(-8).reverse().map(x=>`<button data-s="pl"><span><span class="tag">${fmtYM(x[0])}</span> ${esc(x[1])}</span><span class="num">${money(x[2])}</span></button>`).join("")}`;
+  sres.innerHTML=h||`<p class="tot">Nothing found for "${esc(qEl.value)}".</p>`;sres.hidden=false;
+}
+qEl.addEventListener("input",doSearch);qEl.addEventListener("focus",doSearch);
+qEl.addEventListener("keydown",e=>{if(e.key==="Escape"){qEl.value="";sres.hidden=true;qEl.blur()}});
+document.addEventListener("click",e=>{if(!e.target.closest(".srch"))sres.hidden=true});
+document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&S.mode==="db"){e.preventDefault();qEl.focus()}});
+sres.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sres.hidden=true;
+  if(b.dataset.s==="b"){S.tab="books";S.bookView="bank";S.bankMonth=b.dataset.m;render();window.scrollTo(0,0)}
+  else if(b.dataset.s==="pl"){S.tab="books";S.bookView="pl";render()}
+  else if(b.dataset.s==="p"){S.tab="team";render();openSheet("p",b.dataset.id)}
+  else if(b.dataset.s==="e"){S.tab="expenses";render();openSheet("e",b.dataset.id)}});
 document.getElementById("pw").addEventListener("click",()=>{
   sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Change password"><h3>Change password</h3><label>New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><label>Type it again<input name="pw2" type="password" minlength="8" autocomplete="new-password" required></label><p class="tag" id="pwmsg"></p><div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save password</button></div></form></div>`;
   const form=document.getElementById("ed"),msg=document.getElementById("pwmsg");form.elements[0].focus();
