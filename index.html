@@ -116,6 +116,13 @@ body.anon .srch{display:none}
 @media(max-width:900px){.hero,.grid2c{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.top{position:static}.hstats,.vgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mrow{grid-template-columns:minmax(0,1fr) auto}.mrow .mtrack{grid-column:1/-1;grid-row:2}.srch{max-width:none;order:3;flex-basis:100%}}
 @media(prefers-reduced-motion:no-preference){.hero .big{animation:rise .5s ease-out}@keyframes rise{from{opacity:0;transform:translateY(6px)}}}
+.sheet form.wide{width:min(760px,100%)}
+.pe-sec{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}.pe-sec h4{margin:0;font:700 14px var(--f-b);display:flex;justify-content:space-between}
+.pe-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 36px;gap:6px}.pe-row input{min-height:40px}
+.pe-x{border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer;border-radius:8px}.pe-x:hover{background:var(--sunk);color:var(--bad)}
+.pe-tot{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;position:sticky;bottom:-22px;background:var(--card);padding:10px 0;border-top:1px solid var(--line)}
+.log{display:grid;gap:0}.log div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.log div:last-child{border:0}
+.log b{font-weight:600}.mhead{display:inline-flex;align-items:center;gap:4px}.mhead button{border:0;background:none;color:var(--acc);cursor:pointer;font-size:12px;padding:2px 4px;border-radius:6px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:30}
 @media(max-width:600px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tab{flex:none;padding:0 12px}.sticky td:first-child{min-width:130px}table{font-size:14px}.chart{gap:4px;height:220px}.col .pl{display:none}.xl{gap:4px;font-size:12px}th,td{padding:8px}}
 </style>
@@ -137,7 +144,7 @@ body.anon .srch{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
-const S={tab:"overview",people:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},up:null};
+const S={tab:"overview",people:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},up:null,log:[]};
 const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_imEag_78uDzZEoowJJqjTw_A9uEbCe-";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH={mode:"in",msg:"",err:false,busy:false};
@@ -160,7 +167,7 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 async function put(col,id,data){
   if(col==="settings")S.settings=data;else if(data===null)delete S[col][id];else S[col][id]=data;render();
   const q=data===null?sb.from("fin_docs").delete().eq("collection",col).eq("id",id):sb.from("fin_docs").upsert({collection:col,id,data,updated_at:new Date().toISOString()});
-  const {error}=await q;if(error)toast("Couldn't save: "+error.message);
+  const {error}=await q;if(error)toast("Couldn't save: "+error.message);else{clearTimeout(put.t);put.t=setTimeout(loadLog,1200)}
 }
 const COLS=["people","expenses","actuals","bank","invoices","rules"];
 async function loadAll(){
@@ -168,6 +175,8 @@ async function loadAll(){
   if(error){app.innerHTML=`<div class="banner">Couldn't load: ${esc(error.message)}</div>`;return}
   COLS.forEach(c=>S[c]={});S.settings={};
   data.forEach(r=>{if(r.collection==="settings"){if(r.id==="main")S.settings=r.data}else if(S[r.collection])S[r.collection][r.id]=r.data});
+  const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary").order("at",{ascending:false}).limit(25);
+  S.log=lg.data||[];
   S.mode="db";render();
 }
 
@@ -256,7 +265,7 @@ function viewOverview(){
     <p class="tag" style="margin:10px 0 0">Number above each month = profit or loss.${show.some(m=>S.actuals[m].basis)?" * Estimated until the accountant's P&amp;L arrives.":""}</p></section>
   <section class="card"><div class="head" style="margin-bottom:12px"><h3>Where the money goes</h3><span class="tag">Monthly average, last ${plural(st.l3.length,"month")}</span></div><div class="mbars">${CATS.map(([k,l])=>{const v=g(k),p=gp(k),ch=p?(v-p)/p*100:null;
     return `<div class="mrow"><span>${esc(l)}</span><div class="mtrack"><div class="mfill" style="width:${(v/gmax*100).toFixed(1)}%;background:${COLS2[k]}"></div></div><span class="v num">${money(v,1)}<small>${pct(st.avgI?v/st.avgI*100:0)} of income${ch!=null&&Math.abs(ch)>=5?` · <span class="${ch>0?"neg":"pos"}">${ch>0?"▲":"▼"}${Math.abs(ch).toFixed(0)}%</span>`:""}</small></span></div>`}).join("")}</div>
-    <p class="tag" style="margin:12px 0 0">Arrows compare with the 3 months before.</p></section></div>`;
+    <p class="tag" style="margin:12px 0 0">Arrows compare with the 3 months before.</p></section></div>`+viewLog();
   return h;
 }
 function drawProj(){
@@ -282,11 +291,11 @@ function drawProj(){
 /* ---------- books ---------- */
 function viewBooks(){
   const seg=`<div class="seg" role="group" aria-label="View"><button data-act="bv" data-v="pl" aria-pressed="${S.bookView==="pl"}">P&amp;L</button><button data-act="bv" data-v="bank" aria-pressed="${S.bookView==="bank"}">Bank</button></div>`;
-  let h=`<section class="head"><div><h2>Books</h2><p>${S.bookView==="pl"?"Your accountant's profit &amp; loss, month by month. Click a row to see its lines.":"What actually moved in your IDFC First account."}</p></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg}<button class="btn p" data-act="upOpen">Upload</button></div></section>`+viewUpload();
+  let h=`<section class="head"><div><h2>Books</h2><p>${S.bookView==="pl"?"Your accountant's profit &amp; loss, month by month. Click a row to see its lines.":"What actually moved in your IDFC First account."}</p></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg}${S.bookView==="pl"?`<button class="btn" data-act="plEdit">Add month</button>`:""}<button class="btn p" data-act="upOpen">Upload</button></div></section>`+viewUpload();
   if(S.bookView==="bank")return h+viewBank();
   const ms=months();if(!ms.length)return h+`<div class="card empty">No P&amp;L months yet. Send the accountant's sheet to Claude to add them.</div>`;
   const A=ms.map(m=>S.actuals[m]),cell=v=>`<td class="r num">${v?money(v):"–"}</td>`;
-  h+=`<div class="card scroll" style="padding:0"><table class="sticky"><thead><tr><th>₹</th>${ms.map(m=>`<th class="r">${fmtYM(m)}${S.actuals[m].basis?"*":""}</th>`).join("")}<th class="r">Total</th></tr></thead><tbody>
+  h+=`<div class="card scroll" style="padding:0"><table class="sticky"><thead><tr><th>₹</th>${ms.map(m=>`<th class="r"><span class="mhead">${fmtYM(m)}${S.actuals[m].basis?"*":""}<button data-act="plEdit" data-m="${m}" aria-label="Edit ${fmtYM(m)}">Edit</button></span></th>`).join("")}<th class="r">Total</th></tr></thead><tbody>
   <tr><td><strong>Income</strong></td>${A.map(a=>cell(a.income)).join("")}<td class="r num"><strong>${money(A.reduce((s,a)=>s+n(a.income),0))}</strong></td></tr>`;
   CATS.forEach(([k,l])=>{const v=A.map(a=>catTotal(a,k)),open=S.open===k;
     h+=`<tr class="cat" data-act="cat" data-k="${k}"><td>${open?"▾":"▸"} ${esc(l)}</td>${v.map(cell).join("")}<td class="r num">${money(v.reduce((a,b)=>a+b,0))}</td></tr>`;
@@ -428,6 +437,52 @@ async function handleFile(kind,file){
   try{S.up=kind==="bank"?await parseStatement(file):await parseInvoice(file)}catch(e){S.up={stage:"pick",err:(e&&e.message&&!/zip/.test(e.message)?e.message:"Couldn't read that file. Use the IDFC First .xlsx download.")}}
   render();
 }
+
+/* ---------- P&L month editor (for the accountant) ---------- */
+const PE_NAMES={salaries:"Partner And Staff Salaries Expenses",professional:"Professional Charges / Freelancer",rent:"Office Rent",software:"Software & Subcription Charges",other:"Other Business Office Expenses"};
+function openPL(m){
+  const ms=months(),cur=m?S.actuals[m]:null;
+  const base=cur||[...ms].reverse().map(x=>S.actuals[x]).find(a=>!a.basis)||{};
+  const nextM=ms.length?addM(ms[ms.length-1],1):"";
+  const month=m||nextM;
+  const row=(sec,nm="",v="")=>`<div class="pe-row" data-sec="${sec}"><input aria-label="Name" value="${esc(nm)}" placeholder="e.g. ${sec==="inc"?"We Make It B.V.":"Line name"}"><input aria-label="Amount ₹" type="number" step="0.01" inputmode="decimal" value="${v===""?"":esc(v)}" placeholder="₹"><button type="button" class="pe-x" data-act="peDel" aria-label="Remove line">×</button></div>`;
+  const keepAmt=!!cur;
+  const lines=k=>((base.cats||[]).filter(c=>c.key===k).flatMap(c=>c.lines||[])).filter(l=>keepAmt?true:Math.abs(n(l[1]))>0);
+  const secs=[["inc","Income",(base.incomeLines||[["We Make It B.V. Netherland",0]])],...CATS.map(([k,l])=>[k,l,lines(k)])];
+  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" class="wide" aria-label="P&L month"><h3>${m?"Edit":"Add"} P&amp;L month</h3>
+    <p class="tag" style="margin:-6px 0 0">${m?"Change any figure and save.":"Lines are copied from the last accountant month. Update the amounts, remove lines that don't apply, add new ones."} Amounts in ₹, as in the accountant's P&amp;L (before GST).</p>
+    <label style="max-width:220px">Month<input type="month" name="month" value="${esc(month)}" required ${m?"readonly":""}></label>
+    ${secs.map(([k,l,ls])=>`<div class="pe-sec" data-s="${k}"><h4>${esc(l)}<span class="num" data-sum="${k}"></span></h4>${(ls.length?ls:[["",""]]).map(x=>row(k,x[0],keepAmt?x[1]:x[1])).join("")}<button type="button" class="row-btn" data-act="peAdd" data-sec="${k}" style="justify-self:start">+ Add line</button></div>`).join("")}
+    <div class="pe-tot"><span>Income <b class="num" id="peI"></b></span><span>Costs <b class="num" id="peC"></b></span><span>Profit <b class="num" id="peP"></b></span></div>
+    <div class="acts">${m?'<button type="button" class="btn d" data-act="peRemove">Delete month</button>':""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save month</button></div></form></div>`;
+  const form=document.getElementById("ed");
+  const calc=()=>{let I=0,C=0;form.querySelectorAll(".pe-sec").forEach(sec=>{const k=sec.dataset.s;const t=[...sec.querySelectorAll(".pe-row")].reduce((a,r)=>a+n(r.children[1].value),0);sec.querySelector(`[data-sum="${k}"]`).textContent=money(t);if(k==="inc")I+=t;else C+=t});
+    document.getElementById("peI").textContent=money(I);document.getElementById("peC").textContent=money(C);const P=document.getElementById("peP");P.textContent=money(I-C);P.className="num "+(I-C<0?"neg":"pos")};
+  calc();form.addEventListener("input",calc);
+  form.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;
+    if(a.dataset.act==="peAdd"){a.insertAdjacentHTML("beforebegin",row(a.dataset.sec));a.previousElementSibling.firstChild.focus()}
+    else if(a.dataset.act==="peDel"){a.closest(".pe-row").remove();calc()}
+    else if(a.dataset.act==="peRemove"){if(a.dataset.sure){put("actuals",m,null);sheet.innerHTML="";toast(fmtYM(m)+" deleted")}else{a.dataset.sure=1;a.textContent="Tap again to delete"}}};
+  form.onsubmit=e=>{e.preventDefault();const mm=form.month.value;if(!/^\d{4}-\d{2}$/.test(mm))return;
+    if(!m&&S.actuals[mm]&&!S.actuals[mm].basis&&!form.dataset.ok){form.dataset.ok=1;toast(fmtYM(mm)+" already exists. Save again to replace it.");return}
+    const get=k=>[...form.querySelectorAll(`.pe-sec[data-s="${k}"] .pe-row`)].map(r=>[r.children[0].value.trim(),Math.round(n(r.children[1].value)*100)/100]).filter(x=>x[0]||x[1]);
+    const incomeLines=get("inc"),income=incomeLines.reduce((a,x)=>a+x[1],0);
+    const cats=CATS.map(([k])=>{const ls=get(k);return{key:k,name:PE_NAMES[k],lines:ls,total:Math.round(ls.reduce((a,x)=>a+x[1],0)*100)/100}});
+    const exp=Math.round(cats.reduce((a,c)=>a+c.total,0)*100)/100;
+    put("actuals",mm,{month:mm,income:Math.round(income*100)/100,incomeLines,cats,expenses:exp,profit:Math.round((income-exp)*100)/100,source:"Entered by "+(AUTH.email||"accountant"),enteredAt:new Date().toISOString()});
+    sheet.innerHTML="";toast(fmtYM(mm)+" saved");setTimeout(loadLog,800)};
+  sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
+}
+async function loadLog(){const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary").order("at",{ascending:false}).limit(25);if(lg.data){S.log=lg.data;if(S.tab==="overview")render()}}
+const COLNAME={actuals:"P&L month",bank:"bank statement",invoices:"invoice",people:"team member",expenses:"expense",settings:"bank balance",rules:"category rule"};
+function ago(t){const d=(Date.now()-new Date(t))/6e4;if(d<1)return"just now";if(d<60)return Math.round(d)+" min ago";if(d<1440)return Math.round(d/60)+" h ago";return new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}
+function viewLog(){
+  const L=(S.log||[]).filter(x=>x&&x.at&&x.email&&x.collection!=="rules"&&x.email!=="system");
+  if(!L.length)return "";
+  const who=e=>e===AUTH.email?"You":esc(e.split("@")[0]);
+  const what=x=>{const c=COLNAME[x.collection]||x.collection;const nm=x.collection==="actuals"||x.collection==="bank"||x.collection==="invoices"?(/^\d{4}-\d{2}$/.test(x.doc_id)?fmtYM(x.doc_id):x.summary):x.summary;return `${x.action} ${c}${x.collection==="settings"?"":` <b>${esc(nm)}</b>`}`};
+  return `<section class="card"><div class="head" style="margin-bottom:6px"><h3>Recent changes</h3><span class="tag">Who changed what</span></div><div class="log">${L.slice(0,10).map(x=>`<div><span><b>${who(x.email)}</b> ${what(x)}</span><span class="tag">${ago(x.at)}</span></div>`).join("")}</div></section>`;
+}
 /* ---------- team & expenses ---------- */
 function viewTeam(){
   const P=Object.entries(S.people).sort((a,b)=>(isEmp(b[1])-isEmp(a[1]))||n(b[1].salary)-n(a[1].salary)||String(a[1].name).localeCompare(b[1].name));
@@ -503,6 +558,7 @@ app.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)re
   else if(k==="goto"){S.tab=a.dataset.tab;if(a.dataset.v==="up"){S.up={stage:"pick"}}else if(a.dataset.v)S.bookView=a.dataset.v;render();window.scrollTo(0,0)}
   else if(k==="simSet"){S.sim[a.dataset.k]=a.dataset.v;render();document.getElementById(a.dataset.k==="cost"?"simCost":"simEur")?.focus({preventScroll:true})}
   else if(k==="simReset"){S.sim={cost:"",eur:""};render()}
+  else if(k==="plEdit")openPL(a.dataset.m);
   else if(k==="upClose"){S.up=null;render()}
   else if(k==="upSaveBank")saveBank();
   else if(k==="upSaveInv")saveInv();
