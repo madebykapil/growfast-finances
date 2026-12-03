@@ -21,6 +21,7 @@
   --f-d:"Young Serif",Georgia,serif;--f-b:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-b);overflow-x:clip}
 h1,h2,h3{font-family:var(--f-d);font-weight:400;margin:0;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
@@ -123,6 +124,13 @@ body.anon .srch{display:none}
 .pe-tot{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;position:sticky;bottom:-22px;background:var(--card);padding:10px 0;border-top:1px solid var(--line)}
 .log{display:grid;gap:0}.log div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.log div:last-child{border:0}
 .log b{font-weight:600}.mhead{display:inline-flex;align-items:center;gap:4px}.mhead button{border:0;background:none;color:var(--acc);cursor:pointer;font-size:12px;padding:2px 4px;border-radius:6px;font-weight:600}
+details.past{margin-top:6px}details.past summary{cursor:pointer;color:var(--acc);font-weight:600;padding:8px 0}
+.badge{display:inline-block;font:600 12px var(--f-b);border-radius:999px;padding:2px 8px;background:var(--sunk);color:var(--mut);margin-left:6px;vertical-align:3px}
+tr.gone td{color:var(--mut)}.inc{font-size:12px;color:var(--good);font-weight:600}
+.arch{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}.arch .row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.arch label{flex:1 1 160px}
+.hist{font-size:13px;color:var(--mut);display:grid;gap:2px;border-top:1px solid var(--line);padding-top:10px}
+td select.cat{min-height:34px;font-size:13px;max-width:200px}
+.log .undo{border:0;background:none;color:var(--acc);font-weight:600;cursor:pointer;font-size:13px;padding:2px 6px;border-radius:6px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:30}
 @media(max-width:600px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tab{flex:none;padding:0 12px}.sticky td:first-child{min-width:130px}table{font-size:14px}.chart{gap:4px;height:220px}.col .pl{display:none}.xl{gap:4px;font-size:12px}th,td{padding:8px}}
 </style>
@@ -159,8 +167,9 @@ const CATS=[["salaries","Salaries"],["professional","Freelancers & professionals
 const months=()=>Object.keys(S.actuals).sort();
 const catTotal=(a,k)=>(a.cats||[]).filter(c=>c.key===k).reduce((s,c)=>s+n(c.total),0);
 const isEmp=p=>p.type!=="Freelancer";
-const payroll=()=>Object.values(S.people).filter(isEmp).reduce((a,p)=>a+n(p.salary),0);
-const monthlyExp=()=>Object.values(S.expenses).reduce((a,e)=>a+(e.frequency==="Yearly"?n(e.amount)/12:e.type==="One-off"?0:n(e.amount)),0);
+const isLive=x=>!x.status||x.status==="active";
+const payroll=()=>Object.values(S.people).filter(p=>isEmp(p)&&isLive(p)).reduce((a,p)=>a+n(p.salary),0);
+const monthlyExp=()=>Object.values(S.expenses).filter(isLive).reduce((a,e)=>a+(e.frequency==="Yearly"?n(e.amount)/12:e.type==="One-off"?0:n(e.amount)),0);
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 
 /* ---------- storage ---------- */
@@ -175,7 +184,7 @@ async function loadAll(){
   if(error){app.innerHTML=`<div class="banner">Couldn't load: ${esc(error.message)}</div>`;return}
   COLS.forEach(c=>S[c]={});S.settings={};
   data.forEach(r=>{if(r.collection==="settings"){if(r.id==="main")S.settings=r.data}else if(S[r.collection])S[r.collection][r.id]=r.data});
-  const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary").order("at",{ascending:false}).limit(25);
+  const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary,before").order("at",{ascending:false}).limit(25);
   S.log=lg.data||[];
   S.mode="db";render();
 }
@@ -313,7 +322,7 @@ function viewBank(){
   const B=S.bank[S.bankMonth];
   let h=`<div class="card scroll" style="padding:0"><table class="sticky"><thead><tr><th>Month</th><th class="r">Money in</th><th class="r">Money out</th><th class="r">Month-end balance</th></tr></thead><tbody>${bm.map(m=>{const b=S.bank[m];return `<tr class="cat" data-act="bm" data-m="${m}"${m===S.bankMonth?' style="font-weight:700"':""}><td>${fmtYM(m)}</td><td class="r num pos">${money(b.moneyIn)}</td><td class="r num">${money(b.moneyOut)}</td><td class="r num">${money(b.closing)}</td></tr>`}).join("")}</tbody></table></div>
   <section class="card"><div class="head" style="margin-bottom:8px"><h3>Transactions, ${fmtYM(S.bankMonth)}</h3><span class="tag">${(B.txns||[]).length} payments · click a month above to switch</span></div>
-  <div class="scroll"><table><thead><tr><th>Date</th><th>Paid to / from</th><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${(B.txns||[]).map(t=>`<tr><td class="num">${esc(new Date(t[0]+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}))}</td><td>${esc(t[1])}</td><td class="tag">${esc(t[3])}</td><td class="r num ${n(t[2])>0?"pos":""}">${money(t[2])}</td></tr>`).join("")}</tbody></table></div></section>`;
+  <div class="scroll"><table><thead><tr><th>Date</th><th>Paid to / from</th><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${(B.txns||[]).map((t,i)=>`<tr${/confirm/i.test(t[3])?' class="flag"':""}><td class="num">${esc(new Date(t[0]+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"}))}</td><td>${esc(t[1])}</td><td><select class="cat" data-act2="recat" data-ti="${i}" aria-label="Category">${(BCATS.includes(t[3])?BCATS:[t[3],...BCATS]).map(c=>`<option${c===t[3]?" selected":""}>${esc(c)}</option>`).join("")}</select></td><td class="r num ${n(t[2])>0?"pos":""}">${money(t[2])}</td></tr>`).join("")}</tbody></table></div></section>`;
   return h;
 }
 
@@ -402,8 +411,8 @@ function viewUpload(){
 }
 function buildEstimate(m){
   const inv=S.invoices[m];if(!inv)return null;const cur=S.actuals[m];if(cur&&!cur.basis)return null;
-  const b=S.bank[m],E=Object.values(S.expenses),income=inv.received!=null?n(inv.received):n(inv.eur)*n(inv.rate);
-  const L={salaries:Object.values(S.people).filter(p=>isEmp(p)&&n(p.salary)).map(p=>[p.name,n(p.salary)]),professional:[],rent:[],software:[],other:[]};
+  const b=S.bank[m],E=Object.values(S.expenses).filter(isLive),income=inv.received!=null?n(inv.received):n(inv.eur)*n(inv.rate);
+  const L={salaries:Object.values(S.people).filter(p=>isEmp(p)&&isLive(p)&&n(p.salary)).map(p=>[p.name,n(p.salary)]),professional:[],rent:[],software:[],other:[]};
   const ecat=e=>/rent/i.test(e.category)?"rent":/legal|account/i.test(e.category)?"professional":/software|tool/i.test(e.category)?"software":"other";
   const recur=E.filter(e=>e.type!=="One-off");
   if(b){recur.filter(e=>["rent","professional"].includes(ecat(e))).forEach(e=>L[ecat(e)].push([e.name,e.frequency==="Yearly"?n(e.amount)/12:n(e.amount)]));
@@ -473,47 +482,73 @@ function openPL(m){
     sheet.innerHTML="";toast(fmtYM(mm)+" saved");setTimeout(loadLog,800)};
   sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 }
-async function loadLog(){const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary").order("at",{ascending:false}).limit(25);if(lg.data){S.log=lg.data;if(S.tab==="overview")render()}}
+async function loadLog(){const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary,before").order("at",{ascending:false}).limit(25);if(lg.data){S.log=lg.data;if(S.tab==="overview")render()}}
 const COLNAME={actuals:"P&L month",bank:"bank statement",invoices:"invoice",people:"team member",expenses:"expense",settings:"bank balance",rules:"category rule"};
 function ago(t){const d=(Date.now()-new Date(t))/6e4;if(d<1)return"just now";if(d<60)return Math.round(d)+" min ago";if(d<1440)return Math.round(d/60)+" h ago";return new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}
 function viewLog(){
-  const L=(S.log||[]).filter(x=>x&&x.at&&x.email&&x.collection!=="rules"&&x.email!=="system");
+  const L=(S.log||[]).filter(x=>x&&x.at&&x.email&&x.collection!=="rules"&&x.email!=="system");S.logShown=L;
   if(!L.length)return "";
   const who=e=>e===AUTH.email?"You":esc(e.split("@")[0]);
   const what=x=>{const c=COLNAME[x.collection]||x.collection;const nm=x.collection==="actuals"||x.collection==="bank"||x.collection==="invoices"?(/^\d{4}-\d{2}$/.test(x.doc_id)?fmtYM(x.doc_id):x.summary):x.summary;return `${x.action} ${c}${x.collection==="settings"?"":` <b>${esc(nm)}</b>`}`};
-  return `<section class="card"><div class="head" style="margin-bottom:6px"><h3>Recent changes</h3><span class="tag">Who changed what</span></div><div class="log">${L.slice(0,10).map(x=>`<div><span><b>${who(x.email)}</b> ${what(x)}</span><span class="tag">${ago(x.at)}</span></div>`).join("")}</div></section>`;
+  const canUndo=x=>x.action==="added"||x.before;
+  return `<section class="card"><div class="head" style="margin-bottom:6px"><h3>Recent changes</h3><span class="tag">Who changed what · Undo puts it back as it was</span></div><div class="log">${L.slice(0,10).map((x,i)=>`<div><span><b>${who(x.email)}</b> ${what(x)}</span><span class="tag">${ago(x.at)}${canUndo(x)?` <button class="undo" data-act="undo" data-i="${i}">Undo</button>`:""}</span></div>`).join("")}</div></section>`;
 }
 /* ---------- team & expenses ---------- */
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtD=d=>d?new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
+function tenure(d){if(!d)return"";const a=new Date(d+"T00:00"),b=new Date();let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(m<1)return"new";return m<12?m+" mo":(m/12).toFixed(m%12?1:0)+" yr"}
+function lastRaise(p){const h=(p.history||[]).filter(x=>x.type==="salary"&&n(x.to)>n(x.from));const x=h[h.length-1];if(x)return{d:x.date,pct:(n(x.to)/n(x.from)-1)*100};if(p.lastIncrementDate)return{d:p.lastIncrementDate,pct:n(p.lastIncrementPct)};return null}
 function viewTeam(){
-  const P=Object.entries(S.people).sort((a,b)=>(isEmp(b[1])-isEmp(a[1]))||n(b[1].salary)-n(a[1].salary)||String(a[1].name).localeCompare(b[1].name));
-  const emp=P.filter(([,p])=>isEmp(p)),fl=P.filter(([,p])=>!isEmp(p));
-  const tbl=(rows,sal)=>rows.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th>${sal?'<th class="r">Monthly salary</th>':"<th>Notes</th>"}<th></th></tr></thead><tbody>${rows.map(([id,p])=>`<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.role)}</td>${sal?`<td class="r num">${money(p.salary)}</td>`:`<td class="tag">${esc(p.notes)}</td>`}<td class="r"><button class="row-btn" data-act="editP" data-id="${esc(id)}">Edit</button></td></tr>`).join("")}${sal?`<tr class="tot"><td colspan="2">Monthly payroll</td><td class="r num">${money(payroll())}</td><td></td></tr>`:""}</tbody></table></div>`:`<p class="empty">Nobody here yet.</p>`;
-  return `<section class="head"><div><h2>Team</h2><p>${emp.length} on monthly pay · ${money(payroll())} a month · ${fl.length} freelancers paid per job.</p></div><button class="btn p" data-act="editP">Add person</button></section>
-  <section class="card"><h3 style="margin-bottom:8px">Monthly pay</h3>${tbl(emp,true)}</section>
-  <section class="card"><h3 style="margin-bottom:8px">Freelancers &amp; vendors</h3>${tbl(fl,false)}</section>`;
+  const all=Object.entries(S.people),live=all.filter(([,p])=>isLive(p)),gone=all.filter(([,p])=>!isLive(p));
+  const srt=a=>a.sort((x,y)=>n(y[1].salary)-n(x[1].salary)||String(x[1].name).localeCompare(y[1].name));
+  const emp=srt(live.filter(([,p])=>isEmp(p))),fl=srt(live.filter(([,p])=>!isEmp(p)));
+  const row=([id,p])=>{const r=isEmp(p)?lastRaise(p):null;return `<tr${isLive(p)?"":` class="gone"`}><td><strong>${esc(p.name)}</strong>${p.joined?`<br><span class="tag">Since ${fmtD(p.joined)} · ${tenure(p.joined)}</span>`:""}</td><td>${esc(p.role)}${p.notes?`<br><span class="tag">${esc(p.notes)}</span>`:""}</td><td class="r num">${isEmp(p)?money(p.salary):"–"}${r?`<br><span class="inc">+${r.pct.toFixed(1)}% · ${fmtD(r.d)}</span>`:""}</td><td class="r"><button class="row-btn" data-act="editP" data-id="${esc(id)}">${isLive(p)?"Edit":"View"}</button></td></tr>`};
+  const head=`<thead><tr><th>Name</th><th>Role</th><th class="r">Monthly pay</th><th></th></tr></thead>`;
+  return `<section class="head"><div><h2>Team</h2><p>${emp.length} on monthly pay · ${money(payroll())} a month · ${fl.length} freelancers &amp; vendors paid per job.</p></div><button class="btn p" data-act="editP">Add person</button></section>
+  <section class="card"><h3 style="margin-bottom:8px">Monthly pay</h3>${emp.length?`<div class="scroll"><table>${head}<tbody>${emp.map(row).join("")}<tr class="tot"><td colspan="2">Monthly payroll</td><td class="r num">${money(payroll())}</td><td></td></tr></tbody></table></div>`:`<p class="empty">Nobody on monthly pay yet.</p>`}</section>
+  <section class="card"><h3 style="margin-bottom:8px">Freelancers &amp; vendors</h3>${fl.length?`<div class="scroll"><table>${head}<tbody>${fl.map(row).join("")}</tbody></table></div>`:`<p class="empty">No freelancers yet.</p>`}
+  ${gone.length?`<details class="past"><summary>Past team &amp; vendors (${gone.length})</summary><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th class="r">Last pay</th><th></th></tr></thead><tbody>${gone.map(([id,p])=>row([id,{...p,notes:`Left ${fmtD(p.leftOn)}${p.leftReason?" · "+p.leftReason:""}`}])).join("")}</tbody></table></div></details>`:""}</section>`;
 }
 function viewExpenses(){
-  const E=Object.entries(S.expenses).sort((a,b)=>n(b[1].amount)-n(a[1].amount));
+  const all=Object.entries(S.expenses),live=all.filter(([,e])=>isLive(e)).sort((a,b)=>n(b[1].amount)-n(a[1].amount)),gone=all.filter(([,e])=>!isLive(e));
+  const row=([id,e])=>`<tr${isLive(e)?"":` class="gone"`}><td><strong>${esc(e.name)}</strong>${e.notes?`<br><span class="tag">${esc(e.notes)}</span>`:""}${e.since?`<br><span class="tag">Since ${fmtD(e.since)}</span>`:""}</td><td>${esc(e.category)}</td><td>${esc(e.type==="One-off"?"One-off":e.frequency||"Monthly")}</td><td class="r num">${money(e.amount)}</td><td class="r"><button class="row-btn" data-act="editE" data-id="${esc(id)}">${isLive(e)?"Edit":"View"}</button></td></tr>`;
+  const head=`<thead><tr><th>Expense</th><th>Category</th><th>How often</th><th class="r">Amount</th><th></th></tr></thead>`;
   return `<section class="head"><div><h2>Expenses</h2><p>Regular running costs, not counting the team: ${money(monthlyExp())} a month.</p></div><button class="btn p" data-act="editE">Add expense</button></section>
-  <section class="card">${E.length?`<div class="scroll"><table><thead><tr><th>Expense</th><th>Category</th><th>How often</th><th class="r">Amount</th><th></th></tr></thead><tbody>${E.map(([id,e])=>`<tr><td><strong>${esc(e.name)}</strong>${e.notes?`<br><span class="tag">${esc(e.notes)}</span>`:""}</td><td>${esc(e.category)}</td><td>${esc(e.type==="One-off"?"One-off":e.frequency||"Monthly")}</td><td class="r num">${money(e.amount)}</td><td class="r"><button class="row-btn" data-act="editE" data-id="${esc(id)}">Edit</button></td></tr>`).join("")}<tr class="tot"><td colspan="3">Per month</td><td class="r num">${money(monthlyExp())}</td><td></td></tr></tbody></table></div>`:`<p class="empty">No expenses yet.</p>`}</section>`;
+  <section class="card">${live.length?`<div class="scroll"><table>${head}<tbody>${live.map(row).join("")}<tr class="tot"><td colspan="3">Per month</td><td class="r num">${money(monthlyExp())}</td><td></td></tr></tbody></table></div>`:`<p class="empty">No running expenses.</p>`}
+  ${gone.length?`<details class="past"><summary>Stopped expenses (${gone.length})</summary><div class="scroll"><table>${head}<tbody>${gone.map(([id,e])=>row([id,{...e,notes:`Stopped ${fmtD(e.endedOn)}${e.endReason?" · "+e.endReason:""}`}])).join("")}</tbody></table></div></details>`:""}</section>`;
 }
 
 /* ---------- editor ---------- */
 const sheet=document.getElementById("sheet");
 function openSheet(kind,id){
-  const isP=kind==="p",d=id?(isP?S.people[id]:S.expenses[id]):{};
-  const f=(nm,lab,val,extra="")=>`<label>${lab}<input name="${nm}" value="${esc(val??"")}" ${extra}></label>`;
+  const isP=kind==="p",d=id?(isP?S.people[id]:S.expenses[id]):{},live=isLive(d);
+  const f=(nm,lab,val,extra="")=>`<label data-f="${nm}">${lab}<input name="${nm}" value="${esc(val??"")}" ${extra}></label>`;
   const sel=(nm,lab,val,opts)=>`<label>${lab}<select name="${nm}">${opts.map(o=>`<option${o===val?" selected":""}>${esc(o)}</option>`).join("")}</select></label>`;
-  const body=isP?f("name","Name",d.name,"required")+f("role","Role",d.role)+sel("type","Paid",d.type==="Freelancer"?"Per job (freelancer)":"Monthly salary",["Monthly salary","Per job (freelancer)"])+f("salary","Monthly salary (₹)",d.salary,'inputmode="numeric" type="number" min="0"')+f("notes","Notes",d.notes)
-    :f("name","Expense",d.name,"required")+sel("category","Category",d.category||"Other",["Rent","Tools & software","Legal & accounts","Team & events","Marketing","Other"])+sel("frequency","How often",d.type==="One-off"?"One-off":d.frequency||"Monthly",["Monthly","Yearly","One-off"])+f("amount","Amount (₹)",d.amount,'inputmode="numeric" type="number" min="0" required')+f("notes","Notes",d.notes);
-  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Edit"><h3>${id?"Edit":"Add"} ${isP?"person":"expense"}</h3>${body}<div class="acts">${id?'<button type="button" class="btn d" data-act="del">Delete</button>':""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save</button></div></form></div>`;
+  const body=isP?f("name","Name",d.name,"required")+f("role","Role",d.role,'placeholder="e.g. Framer developer"')+sel("type","How they're paid",d.type==="Freelancer"?"Per job (freelancer / vendor)":"Monthly salary",["Monthly salary","Per job (freelancer / vendor)"])+f("salary","Monthly salary (₹)",d.salary,'inputmode="numeric" type="number" min="0"')+f("joined","Joined on",d.joined,'type="date"')+f("notes","Notes",d.notes,'placeholder="Anything worth remembering"')
+    :f("name","Expense",d.name,'required placeholder="e.g. Figma"')+sel("category","Category",d.category||"Other",["Rent","Tools & software","Legal & accounts","Team & events","Marketing","Other"])+sel("frequency","How often",d.type==="One-off"?"One-off":d.frequency||"Monthly",["Monthly","Yearly","One-off"])+f("amount","Amount (₹)",d.amount,'inputmode="numeric" type="number" min="0" required')+f("since","Started on",d.since,'type="date"')+f("notes","Notes",d.notes);
+  const hist=(d.history||[]).slice().reverse();
+  const histH=hist.length?`<div class="hist"><strong style="color:var(--ink)">History</strong>${hist.map(h=>`<span>${fmtD(h.date)} · ${h.type==="salary"?`Salary ${money(h.from)} → ${money(h.to)}`:h.type==="amount"?`Amount ${money(h.from)} → ${money(h.to)}`:esc(h.text||h.type)}</span>`).join("")}</div>`:"";
+  const arch=!id||!live?"":`<div class="arch" id="arch" hidden><div class="row"><label>${isP?"Last working day":"Stopped on"}<input type="date" name="archDate" value="${today()}"></label><label>Reason (optional)<input name="archWhy" placeholder="${isP?"e.g. Resigned, contract ended":"e.g. Cancelled, switched tool"}"></label></div><p class="tag" style="margin:0">${isP?"They move to Past team and stop counting in payroll. Their history stays, and you can restore them any time.":"It moves to Stopped expenses and no longer counts in monthly costs. You can restore it any time."}</p><div class="acts" style="margin:0"><button type="button" class="btn" data-act="archNo">Never mind</button><button type="button" class="btn d" data-act="archYes">${isP?"Mark as left":"Stop expense"}</button></div></div>`;
+  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Edit"><h3>${id?(live?"Edit":"Past"):"Add"} ${isP?"person":"expense"}${!live?` <span class="badge">${isP?"Left "+fmtD(d.leftOn):"Stopped "+fmtD(d.endedOn)}</span>`:""}</h3>${body}${histH}${arch}
+    <div class="acts" id="mainActs">${id?(live?`<button type="button" class="btn d" data-act="archAsk">${isP?"Mark as left":"Stop expense"}</button>`:`<button type="button" class="btn" data-act="restore">Restore</button>`):""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save</button></div></form></div>`;
   const form=document.getElementById("ed");form.elements[0].focus();
-  form.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));const o={...d};
-    if(isP){o.name=v.name.trim();o.role=v.role.trim();o.type=v.type.startsWith("Per")?"Freelancer":"Employee";o.salary=n(v.salary);o.notes=v.notes.trim();if(o.type==="Freelancer")delete o.salary;put("people",id||"p-"+Date.now().toString(36),o)}
-    else{o.name=v.name.trim();o.category=v.category;o.type=v.frequency==="One-off"?"One-off":"Recurring";o.frequency=v.frequency==="One-off"?"":v.frequency;o.amount=n(v.amount);o.notes=v.notes.trim();put("expenses",id||"e-"+Date.now().toString(36),o)}
-    sheet.innerHTML="";toast("Saved")};
-  sheet.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;if(a.dataset.act==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML="";
-    if(a.dataset.act==="del"){put(isP?"people":"expenses",id,null);sheet.innerHTML="";toast("Deleted")}};
+  const syncPay=()=>{if(!isP)return;form.querySelector('[data-f="salary"]').hidden=form.type.value.startsWith("Per")};syncPay();if(isP)form.type.addEventListener("change",syncPay);
+  const coll=isP?"people":"expenses";
+  form.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));const o={...d};o.history=[...(d.history||[])];
+    if(isP){o.name=v.name.trim();o.role=v.role.trim();o.type=v.type.startsWith("Per")?"Freelancer":"Employee";const ns=o.type==="Employee"?n(v.salary):0;
+      if(id&&o.type==="Employee"&&n(d.salary)&&ns!==n(d.salary))o.history.push({date:today(),type:"salary",from:n(d.salary),to:ns,by:AUTH.email});
+      if(o.type==="Employee")o.salary=ns;else delete o.salary;o.joined=v.joined||"";o.notes=v.notes.trim()}
+    else{o.name=v.name.trim();o.category=v.category;o.type=v.frequency==="One-off"?"One-off":"Recurring";o.frequency=v.frequency==="One-off"?"":v.frequency;const na=n(v.amount);
+      if(id&&n(d.amount)&&na!==n(d.amount))o.history.push({date:today(),type:"amount",from:n(d.amount),to:na,by:AUTH.email});o.amount=na;o.since=v.since||"";o.notes=v.notes.trim()}
+    if(!o.history.length)delete o.history;if(!o.status)o.status="active";
+    put(coll,id||(isP?"p-":"e-")+Date.now().toString(36),o);sheet.innerHTML="";toast("Saved")};
+  sheet.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
+    if(k==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML="";
+    else if(k==="archAsk"){document.getElementById("arch").hidden=false;document.getElementById("mainActs").hidden=true;form.archDate.focus()}
+    else if(k==="archNo"){document.getElementById("arch").hidden=true;document.getElementById("mainActs").hidden=false}
+    else if(k==="archYes"){const dt=form.archDate.value||today(),why=form.archWhy.value.trim();const o={...d,status:isP?"left":"ended",history:[...(d.history||[]),{date:dt,type:"text",text:(isP?"Left":"Stopped")+(why?": "+why:""),by:AUTH.email}]};
+      if(isP){o.leftOn=dt;o.leftReason=why}else{o.endedOn=dt;o.endReason=why}put(coll,id,o);sheet.innerHTML="";toast(isP?`${d.name} moved to Past team`:`${d.name} stopped`)}
+    else if(k==="restore"){const o={...d,status:"active",history:[...(d.history||[]),{date:today(),type:"text",text:"Restored",by:AUTH.email}]};delete o.leftOn;delete o.leftReason;delete o.endedOn;delete o.endReason;put(coll,id,o);sheet.innerHTML="";toast("Restored")}};
 }
 function openCash(){
   sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Bank balance"><h3>Update bank balance</h3><label>Balance today (₹)<input name="cash" type="number" inputmode="numeric" value="${n(S.settings.cash)}" required></label><div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save</button></div></form></div>`;
@@ -559,11 +594,16 @@ app.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)re
   else if(k==="simSet"){S.sim[a.dataset.k]=a.dataset.v;render();document.getElementById(a.dataset.k==="cost"?"simCost":"simEur")?.focus({preventScroll:true})}
   else if(k==="simReset"){S.sim={cost:"",eur:""};render()}
   else if(k==="plEdit")openPL(a.dataset.m);
+  else if(k==="undo"){const x=(S.logShown||[])[+a.dataset.i];if(!x)return;
+    if(!a.dataset.sure){a.dataset.sure=1;a.textContent="Tap to confirm";setTimeout(()=>{if(a.isConnected){delete a.dataset.sure;a.textContent="Undo"}},4000);return}
+    if(x.action==="added")put(x.collection,x.doc_id,null);else put(x.collection,x.doc_id,x.before);toast("Undone")}
   else if(k==="upClose"){S.up=null;render()}
   else if(k==="upSaveBank")saveBank();
   else if(k==="upSaveInv")saveInv();
 });
 app.addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.act2==="recat"){const m=S.bankMonth,B=S.bank[m],i=+t.dataset.ti,tx=B.txns.map(x=>[...x]);tx[i][3]=t.value;const cats={};tx.forEach(x=>cats[x[3]]=Math.round(((cats[x[3]]||0)+n(x[2]))*100)/100);
+    put("bank",m,{...B,txns:tx,cats});const k=keyOf(tx[i][1]);if(t.value!=="To confirm")put("rules","r-"+k.replace(/ /g,"-").toLowerCase(),{cat:t.value,party:tx[i][1],key:k});toast("Category saved and remembered");return}
   if(t.dataset.up)handleFile(t.dataset.up,t.files[0]);
   else if(t.dataset.i!=null&&S.up&&S.up.tx){const x=S.up.tx[+t.dataset.i];x.cat=t.value;x.changed=true;const k=keyOf(x.party);S.up.tx.forEach(y=>{if(y!==x&&y.cat==="To confirm"&&keyOf(y.party)===k){y.cat=t.value;y.changed=true}});render()}
 });
