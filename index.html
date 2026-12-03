@@ -92,7 +92,7 @@ tr.flag td{background:var(--warnbg)}td select{min-height:36px;font-size:14px;pad
     <button class="tab" role="tab" data-tab="team">Team</button>
     <button class="tab" role="tab" data-tab="expenses">Expenses</button>
   </nav>
-  <button class="row-btn" id="out" hidden>Sign out</button>
+  <span id="acct" hidden><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></span>
 </div></header>
 <main id="app"><p class="empty">Loading your ledger…</p></main>
 <div id="sheet"></div>
@@ -363,7 +363,7 @@ function viewAuth(){
 }
 function render(){
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.tab===S.tab));
-  const signed=S.mode==="db";document.body.classList.toggle("anon",!signed);document.getElementById("out").hidden=!signed;
+  const signed=S.mode==="db";document.body.classList.toggle("anon",!signed);document.getElementById("acct").hidden=!signed;
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
   app.innerHTML=({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses}[S.tab])();
@@ -404,6 +404,14 @@ sb.auth.onAuthStateChange((ev,session)=>{
 });
 sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session)});
 document.getElementById("out").addEventListener("click",()=>sb.auth.signOut());
+document.getElementById("pw").addEventListener("click",()=>{
+  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Change password"><h3>Change password</h3><label>New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><label>Type it again<input name="pw2" type="password" minlength="8" autocomplete="new-password" required></label><p class="tag" id="pwmsg"></p><div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save password</button></div></form></div>`;
+  const form=document.getElementById("ed"),msg=document.getElementById("pwmsg");form.elements[0].focus();
+  form.onsubmit=async e=>{e.preventDefault();if(form.pw.value!==form.pw2.value){msg.textContent="The two passwords don't match.";return}
+    msg.textContent="Saving…";const {error}=await sb.auth.updateUser({password:form.pw.value});
+    if(error){msg.textContent=error.message;return}sheet.innerHTML="";toast("Password changed")};
+  sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
+});
 app.addEventListener("click",e=>{const b=e.target.closest("[data-auth]");if(!b)return;const k=b.dataset.auth;
   if(k==="signout"){sb.auth.signOut();return}AUTH.mode=k;AUTH.msg="";AUTH.err=false;render()});
 app.addEventListener("submit",async e=>{if(e.target.id!=="af")return;e.preventDefault();const f=new FormData(e.target);const email=String(f.get("email")||"").trim().toLowerCase(),pw=String(f.get("pw")||"");
