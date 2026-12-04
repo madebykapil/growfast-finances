@@ -873,7 +873,7 @@ function lastRaise(p){const h=(p.history||[]).filter(x=>x.type==="salary"&&n(x.t
 function paidTo(name,since){const toks=String(name||"").toLowerCase().split(/\s+/).filter(t=>t.length>=3);if(!toks.length)return[];const out=[];
   Object.keys(S.bank).sort().forEach(m=>{if(since&&m<since)return;(S.bank[m].txns||[]).forEach(t=>{const d=String(t[1]||"").toLowerCase();if(n(t[2])<0&&toks.every(k=>d.includes(k)))out.push(t)})});return out}
 function onProjects(pid){const r={once:0,month:0,n:0};(PJ.list||[]).filter(p=>p.status!=="Completed").forEach(p=>{const d=pjPrice(p);if(!d||!Array.isArray(d.team))return;
-  const c=d.team.filter(t=>t.pid===pid).reduce((a,t)=>a+(t.mode==="fixed"?n(t.fixed):n(t.hours)*n(t.rate)),0);if(!c)return;r.n++;if(d.costPer==="month")r.month+=c;else r.once+=c});return r}
+  const P=pjMainINR(d),c=d.team.filter(t=>t.pid===pid).reduce((a,t)=>a+pjLineCost(t,P),0);if(!c)return;r.n++;if(d.costPer==="month")r.month+=c;else r.once+=c});return r}
 function viewTeam(){
   const all=Object.entries(S.people),live=all.filter(([,p])=>isLive(p)),gone=all.filter(([,p])=>!isLive(p));
   const srt=a=>a.sort((x,y)=>n(y[1].salary)-n(x[1].salary)||String(x[1].name).localeCompare(y[1].name));
@@ -915,6 +915,10 @@ async function loadPJ(){
 }
 const pjFx=()=>n((S.settings.fx||{}).EUR)||105;
 const pjINR=(v,cur)=>cur==="EUR"?n(v)*pjFx():n(v);
+/* what the client pays, in ₹: per month for retainers, else for the whole project */
+const pjMainINR=d=>!d?0:d.billing==="monthly"?pjINR(d.monthly,d.cur):d.billing==="hourly"?pjINR(n(d.hours)*n(d.rate),d.cur):pjINR(d.amount,d.cur);
+/* cost of one line of work: per hour, fixed, or a share of the client price (e.g. 65% to a partner, we keep 35%) */
+const pjLineCost=(t,P)=>t.mode==="fixed"?n(t.fixed):t.mode==="share"?n(P)*n(t.pct)/100:n(t.hours)*n(t.rate);
 const pjYM=d=>d?String(d).slice(0,7):"";
 const pjNow=()=>today().slice(0,7);
 const pjPrice=p=>(S.projfin||{})[p.id]||null;
@@ -984,7 +988,7 @@ function openPJ(id){
   let team=(d0.team||[]).map(t=>({task:"",mode:"hour",fixed:"",...t,name:(S.people[t.pid]||{}).name||t.name}));
   const newLine=(pid,task)=>{const x=S.people[pid]||{};return{pid,name:x.name,task:task||"",mode:x.type==="Freelancer"&&!n(x.hourly)?"fixed":"hour",hours:"",rate:pjCostH(x),fixed:""}};
   if(!saved||!d0.team){const want=pjPeople(p).map(pjFirst);ppl.forEach(([pid,x])=>{if(want.includes(pjFirst(x.name))&&!team.some(t=>t.pid===pid))team.push(newLine(pid))})}
-  const lineCost=t=>t.mode==="fixed"?n(t.fixed):n(t.hours)*n(t.rate);
+  let P0=0;const lineCost=t=>pjLineCost(t,P0);
   let manual=!!(saved&&(saved.manual||!saved.team));
   const opt=(v,l,cur)=>`<option value="${v}"${v===cur?" selected":""}>${l}</option>`;
   sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" class="wide" aria-label="Project price"><h3>${esc(p.name)}</h3>
@@ -1015,17 +1019,21 @@ function openPJ(id){
   const isM=()=>f.billing.value==="monthly";
   const rows=()=>{const m=isM(),per=m?" a month":"";
     document.getElementById("pjH1").textContent=m?"1. The work each month, and who does it":"1. The work, and who does it";
-    document.getElementById("pjHelp").textContent=`Add one line per piece of work. Paid per hour: hourly cost × hours${per} (team: monthly salary ÷ ${PJ_HRS} h). Fixed: what you pay them for that work${per}. Freelancer hourly costs are remembered.`;
+    document.getElementById("pjHelp").textContent=`Add one line per piece of work. Paid per hour: hourly cost × hours${per} (team: monthly salary ÷ ${PJ_HRS} h). Fixed: what you pay them for that work${per}. Share of price: they get a % of what the client pays (e.g. 65% to them, 35% stays with you). Freelancer hourly costs are remembered.`;
     document.getElementById("pjTeam").innerHTML=team.length?`<div class="pjl pjlh"><span class="tag">Work</span><span class="tag">Person</span><span class="tag">We pay them</span><span class="tag">Rate / amount (₹)</span><span class="tag">Hours</span><span class="tag r">Cost${per}</span><span></span></div>${team.map((t,i)=>{const fx=t.mode==="fixed";return `<div class="pjl">
       <input data-tr="${i}" data-k="task" list="pjWork" value="${esc(t.task||"")}" placeholder="e.g. Ads, SEO" aria-label="Work done by ${esc(t.name)}">
       <strong>${esc(t.name||"Unknown")}</strong>
-      <select data-tr="${i}" data-k="mode" aria-label="How ${esc(t.name)} is paid"><option value="hour"${fx?"":" selected"}>Hourly</option><option value="fixed"${fx?" selected":""}>Fixed</option></select>
-      ${fx?`<input data-tr="${i}" data-k="fixed" type="number" min="0" inputmode="decimal" value="${esc(t.fixed)}" placeholder="₹ fixed${per}" aria-label="Fixed amount for ${esc(t.name)}">`:`<input data-tr="${i}" data-k="rate" type="number" min="0" inputmode="decimal" value="${esc(t.rate||"")}" placeholder="₹ per hour" aria-label="Cost per hour for ${esc(t.name)}">`}
-      ${fx?`<span class="tag">—</span>`:`<input data-tr="${i}" data-k="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.hours)}" placeholder="0" aria-label="Hours for ${esc(t.name)}">`}
+      <select data-tr="${i}" data-k="mode" aria-label="How ${esc(t.name)} is paid"><option value="hour"${fx?"":" selected"}>Hourly</option><option value="fixed"${fx?" selected":""}>Fixed</option><option value="share"${t.mode==="share"?" selected":""}>Share of price</option></select>
+      ${t.mode==="share"?`<input data-tr="${i}" data-k="pct" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="${esc(t.pct)}" placeholder="% to them" aria-label="Share of the client price for ${esc(t.name)}">`:fx?`<input data-tr="${i}" data-k="fixed" type="number" min="0" inputmode="decimal" value="${esc(t.fixed)}" placeholder="₹ fixed${per}" aria-label="Fixed amount for ${esc(t.name)}">`:`<input data-tr="${i}" data-k="rate" type="number" min="0" inputmode="decimal" value="${esc(t.rate||"")}" placeholder="₹ per hour" aria-label="Cost per hour for ${esc(t.name)}">`}
+      ${fx||t.mode==="share"?`<span class="tag">${t.mode==="share"?"% of price":"—"}</span>`:`<input data-tr="${i}" data-k="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.hours)}" placeholder="0" aria-label="Hours for ${esc(t.name)}">`}
       <span class="num r" data-tc="${i}"></span>
       <span class="pjla"><button type="button" class="row-btn" data-act="pjDup" data-i="${i}" title="Add more work for ${esc(t.name)}">+ work</button><button type="button" class="row-btn" data-act="pjRm" data-i="${i}" aria-label="Remove this line">✕</button></span></div>`}).join("")}`:`<p class="tag" style="margin:0">Tap the people working on this project.</p>`};
-  const calc=()=>{const hl=team.filter(t=>t.mode!=="fixed"),hrs=hl.reduce((a,t)=>a+n(t.hours),0),teamCost=team.reduce((a,t)=>a+lineCost(t),0),fixedCost=team.filter(t=>t.mode==="fixed").reduce((a,t)=>a+n(t.fixed),0),other=n(f.other.value),cost=teamCost+other,mg=Math.min(90,Math.max(0,n(f.margin.value)));
-    const price=cost?Math.round(cost/(1-mg/100)/100)*100:0;return{hrs,teamCost,fixedCost,other,cost,mg,price,rateH:hrs&&!fixedCost?Math.round(price/hrs):0}};
+  const calc=()=>{P0=pjMainINR(read());const hl=team.filter(t=>t.mode==="hour"||!t.mode),hrs=hl.reduce((a,t)=>a+n(t.hours),0),sh=team.filter(t=>t.mode==="share"),shareP=sh.reduce((a,t)=>a+n(t.pct),0),shareCost=sh.reduce((a,t)=>a+lineCost(t),0),
+    teamCost=team.reduce((a,t)=>a+lineCost(t),0),fixedCost=team.filter(t=>t.mode==="fixed").reduce((a,t)=>a+n(t.fixed),0),other=n(f.other.value),cost=teamCost+other,mg=Math.min(90,Math.max(0,n(f.margin.value)));
+    const base=cost-shareCost,den=1-mg/100-shareP/100;
+    /* with a share deal the client price comes first; only suggest one when other costs need covering too */
+    const price=sh.length?(base&&den>0.05?Math.round(base/den/100)*100:0):cost?Math.round(cost/(1-mg/100)/100)*100:0;
+    return{hrs,teamCost,fixedCost,shareCost,shareP,share:sh.length>0,P:P0,other,cost,mg,price,rateH:hrs&&!fixedCost&&!sh.length?Math.round(price/hrs):0}};
   const toCur=v=>f.cur.value==="EUR"?Math.round(v/pjFx()):Math.round(v);
   /* fill the billing fields from the suggested price, unless someone typed their own */
   const autofill=c=>{if(manual||!c.price)return;const b=f.billing.value;
@@ -1034,11 +1042,13 @@ function openPJ(id){
     else{f.monthly.value=toCur(c.price);if(c.rateH){f.mhours.value=c.hrs;f.mrate.value=toCur(c.rateH)}else{f.mhours.value="";f.mrate.value=""}}};
   const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),fhours:f.fhours.value===""?"":n(f.fhours.value),frate:f.frate.value===""?"":n(f.frate.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),mhours:f.mhours.value===""?"":n(f.mhours.value),mrate:f.mrate.value===""?"":n(f.mrate.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),notes:f.notes.value.trim()});
   const upd=()=>{
-    const c=calc();autofill(c);const d={...read(),cost:c.cost};
-    team.forEach((t,i)=>{const el=f.querySelector(`[data-tc="${i}"]`);if(el)el.textContent=money(lineCost(t))});const m=d.billing==="monthly",pm=m?" a month":"";
+    let c=calc();autofill(c);c=calc();const d={...read(),cost:c.cost};
+    team.forEach((t,i)=>{const el=f.querySelector(`[data-tc="${i}"]`);if(el)el.innerHTML=money(lineCost(t))+(t.mode==="share"&&f.cur.value==="EUR"&&lineCost(t)?`<br><span class="tag">€${inr.format(Math.round(lineCost(t)/pjFx()))}</span>`:"")});const m=d.billing==="monthly",pm=m?" a month":"";
     f.querySelectorAll("[data-g]").forEach(g=>g.hidden=g.dataset.g!==d.billing);
     const s=pjSched(p,d),sell=s.open?0:s.total,profit=sell-c.cost;
-    document.getElementById("pjSum").innerHTML=c.cost?`<div><span class="tag">Hours${pm}</span><b class="num">${c.hrs?inr.format(c.hrs)+" h":"—"}</b>${c.fixedCost?`<span class="tag">+ ${money(c.fixedCost)} fixed work</span>`:""}</div><div><span class="tag">Our cost${pm}</span><b class="num">${money(c.cost)}</b></div><div><span class="tag">Suggested price${pm}</span><b class="num">${money(c.price)}</b>${m&&n(d.monthly)?`<span class="tag" style="color:${pjINR(d.monthly,d.cur)<c.cost?"var(--bad)":"inherit"}">Profit ${money(pjINR(d.monthly,d.cur)-c.cost)} a month</span>`:""}</div><div><span class="tag">Hourly rate to charge</span><b class="num">${c.rateH?money(c.rateH)+"/h":"—"}</b>${f.cur.value==="EUR"&&c.rateH?`<span class="tag">€${inr.format(Math.round(c.rateH/pjFx()))}/h</span>`:c.fixedCost&&c.hrs?`<span class="tag">Mixed hourly and fixed work</span>`:""}</div>`:`<p class="tag" style="margin:0">Add the work and who does it to see the cost and price.</p>`;
+    if(c.share&&c.P){const keep=c.P-c.cost,eu=v=>f.cur.value==="EUR"?`<span class="tag">€${inr.format(Math.round(v/pjFx()))}</span>`:"";
+      document.getElementById("pjSum").innerHTML=`<div><span class="tag">Client pays${pm}</span><b class="num">${money(c.P)}</b>${eu(c.P)}</div><div><span class="tag">Their share (${inr.format(c.shareP)}%)</span><b class="num">${money(c.shareCost)}</b>${eu(c.shareCost)}</div><div><span class="tag">Other costs</span><b class="num">${money(c.cost-c.shareCost)}</b></div><div><span class="tag">You keep${pm}</span><b class="num" style="color:${keep<0?"var(--bad)":"inherit"}">${money(keep)}</b>${eu(keep)}<span class="tag">${Math.round(keep/c.P*100)}% of the price</span></div>`}
+    else document.getElementById("pjSum").innerHTML=c.share?`<p class="tag" style="margin:0">Enter what the client pays in section 3. Their share and your cut are worked out from it.</p>`:c.cost?`<div><span class="tag">Hours${pm}</span><b class="num">${c.hrs?inr.format(c.hrs)+" h":"—"}</b>${c.fixedCost?`<span class="tag">+ ${money(c.fixedCost)} fixed work</span>`:""}</div><div><span class="tag">Our cost${pm}</span><b class="num">${money(c.cost)}</b></div><div><span class="tag">Suggested price${pm}</span><b class="num">${money(c.price)}</b>${m&&n(d.monthly)?`<span class="tag" style="color:${pjINR(d.monthly,d.cur)<c.cost?"var(--bad)":"inherit"}">Profit ${money(pjINR(d.monthly,d.cur)-c.cost)} a month</span>`:""}</div><div><span class="tag">Hourly rate to charge</span><b class="num">${c.rateH?money(c.rateH)+"/h":"—"}</b>${f.cur.value==="EUR"&&c.rateH?`<span class="tag">€${inr.format(Math.round(c.rateH/pjFx()))}/h</span>`:c.fixedCost&&c.hrs?`<span class="tag">Mixed hourly and fixed work</span>`:""}</div>`:`<p class="tag" style="margin:0">Add the work and who does it to see the cost and price.</p>`;
     document.getElementById("pjAuto").innerHTML=c.price?(manual?`You changed the price by hand. <button type="button" class="row-btn" data-act="pjAuto">Use the suggested price again</button>`:`Filled in from the suggested price${d.billing==="monthly"?" per month":""}. Type over it to set your own.`):"";
     const ms=Object.entries(s.months).sort();
     document.getElementById("pjprev").innerHTML=s.total?`<strong>When the money comes in</strong>${ms.slice(0,14).map(([m,v])=>`<span><span>${fmtYM(m)}</span><b class="num">${money(v)}</b></span>`).join("")}${ms.length>14?`<span class="tag">…and ${ms.length-14} more months</span>`:""}<span class="pjtot"><span>${s.open?"Next 12 months":"Total"}${d.cur==="EUR"?` (at ₹${pjFx()}/€)`:""}</span><b class="num">${money(s.total)}</b></span>${c.cost&&!s.open?`<span><span>Profit after costs</span><b class="num" style="color:${profit<0?"var(--bad)":"inherit"}">${money(profit)}${sell?` · ${Math.round(profit/sell*100)}%`:""}</b></span>`:""}`:`<span class="tag">Enter an amount to see the payment plan.</span>`};
@@ -1053,14 +1063,14 @@ function openPJ(id){
       else if(t.name==="amount"&&fh&&n(f.amount.value))f.frate.value=Math.round(n(f.amount.value)/fh*100)/100;
       else if(t.name==="fhours"&&fh&&!fr&&n(f.amount.value))f.frate.value=Math.round(n(f.amount.value)/fh*100)/100}
     upd()});
-  f.addEventListener("change",e=>{const t=e.target;if(t.dataset.k==="mode"){const l=team[+t.dataset.tr];l.mode=t.value;if(l.mode==="fixed"&&!n(l.fixed)&&n(l.hours)&&n(l.rate))l.fixed=Math.round(n(l.hours)*n(l.rate));rows();upd();return}
+  f.addEventListener("change",e=>{const t=e.target;if(t.dataset.k==="mode"){const l=team[+t.dataset.tr];l.mode=t.value;if(l.mode==="fixed"&&!n(l.fixed)&&n(l.hours)&&n(l.rate))l.fixed=Math.round(n(l.hours)*n(l.rate));if(l.mode==="share"&&!n(l.pct))l.pct=65;rows();upd();return}
     if(t.name==="billing"||t.name==="cur"){if(t.name==="billing"){manual=false;rows()}}upd()});
   f.onsubmit=e=>{e.preventDefault();const d=read(),c=calc();
     const main=d.billing==="monthly"?d.monthly:d.billing==="hourly"?(d.hours&&d.rate):d.amount;
     if(!main){toast(d.billing==="hourly"?"Add the hours and the rate":"Add the price, or pick people and hours");return}
     /* remember hourly costs on people (freelancers, or anyone whose cost was changed) */
-    team.forEach(t=>{const x=S.people[t.pid];if(!x||t.mode==="fixed")return;const auto=n(x.salary)?Math.round(n(x.salary)/PJ_HRS):0;if(n(t.rate)&&n(t.rate)!==pjCostH(x)&&n(t.rate)!==auto)setHourly(t.pid,n(t.rate))});
-    put("projfin",p.id,{...d,team:team.map(t=>({pid:t.pid,name:t.name,task:(t.task||"").trim(),mode:t.mode==="fixed"?"fixed":"hour",hours:n(t.hours),rate:n(t.rate),fixed:n(t.fixed)})),other:c.other,margin:c.mg,cost:c.cost||"",costPer:d.billing==="monthly"?"month":"project",manual,project:p.name,updatedAt:new Date().toISOString()});
+    team.forEach(t=>{const x=S.people[t.pid];if(!x||t.mode==="fixed"||t.mode==="share")return;const auto=n(x.salary)?Math.round(n(x.salary)/PJ_HRS):0;if(n(t.rate)&&n(t.rate)!==pjCostH(x)&&n(t.rate)!==auto)setHourly(t.pid,n(t.rate))});
+    put("projfin",p.id,{...d,team:team.map(t=>({pid:t.pid,name:t.name,task:(t.task||"").trim(),mode:["fixed","share"].includes(t.mode)?t.mode:"hour",hours:n(t.hours),rate:n(t.rate),fixed:n(t.fixed),pct:n(t.pct)})),other:c.other,margin:c.mg,cost:c.cost||"",costPer:d.billing==="monthly"?"month":"project",manual,project:p.name,updatedAt:new Date().toISOString()});
     sheet.innerHTML="";toast("Price saved for "+p.name)};
   sheet.onclick=e=>{
     const pc=e.target.closest("[data-pjp]");
