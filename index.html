@@ -225,6 +225,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
   .mt2[aria-selected=true]{background:var(--sunk)}
 }
 }
+a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -261,7 +262,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 <script>
 {
 const HR={evt:[],sal:[],opn:[],team:{},ready:false,chan:null,known:null};
-const S={tab:"overview",people:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},clients:{},items:{},invEdit:null,up:null,log:[]};
+const S={tab:"overview",people:{},finPeople:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},clients:{},items:{},invEdit:null,up:null,log:[]};
 const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_imEag_78uDzZEoowJJqjTw_A9uEbCe-";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH={mode:"pin",msg:"",err:false,busy:false};let DIRMAP={};
@@ -294,20 +295,46 @@ async function loadAll(){
   if(error){app.innerHTML=`<div class="banner">Couldn't load: ${esc(error.message)}</div>`;return}
   COLS.forEach(c=>S[c]={});S.settings={};
   data.forEach(r=>{if(r.collection==="settings"){if(r.id==="main")S.settings=r.data}else if(S[r.collection])S[r.collection][r.id]=r.data});
+  S.finPeople=S.people;S.people={};buildTeam();
   const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary,before").order("at",{ascending:false}).limit(25);
   S.log=lg.data||[];
   S.mode="db";render();loadHR();loadPJ();
 }
 
+/* ---------- Team comes from Growfast HR only ----------
+   People, freelancers and vendors are added, edited and marked as left in hr.growfast.agency.
+   Pay is the latest salary or rate Finance confirmed in HR. Finances only keeps an hourly cost per person. */
+const HR_URL="https://hr.growfast.agency";
+const hrLink=k=>HR_URL+"/#"+(String(k).startsWith("c:")?"vendor-"+String(k).slice(2):"person-"+k);
+const monthlyOf=x=>!x?0:x.cycle==="Monthly"?n(x.amount):x.cycle==="Yearly"?n(x.amount)/12:0;
+function buildTeam(){
+  if(!HR.dir){return}
+  const t=today(),out={};
+  HR.dir.forEach(d=>{
+    const mine=HR.sal.filter(x=>d.emp_id?x.employee_id===d.emp_id:("c:"+x.contractor_id)===d.key);
+    const conf=mine.filter(x=>x.status==="confirmed").sort((a,b)=>a.effective_from.localeCompare(b.effective_from)||String(a.decided_at).localeCompare(String(b.decided_at)));
+    const now=conf.filter(x=>x.effective_from<=t),cur=now[now.length-1]||null,pend=mine.filter(x=>x.status==="pending");
+    const history=[];for(let i=1;i<conf.length;i++)if(conf[i].effective_from<=t)history.push({date:conf[i].effective_from,type:"salary",from:monthlyOf(conf[i-1]),to:monthlyOf(conf[i])});
+    const ov=S.finPeople[d.key]||{};
+    out[d.key]={name:d.name,role:d.role||d.kind,kind:d.kind,type:d.kind==="Employee"?"Employee":"Freelancer",dept:d.dept,
+      salary:monthlyOf(cur),pay:cur,pending:pend,status:d.in_team?"active":"left",hrStatus:d.status,leftOn:d.last_day||"",joined:d.start_date||"",
+      history,hourly:ov.hourly||"",hasLogin:d.has_login};
+  });
+  S.people=out;
+}
+async function setHourly(pid,h){S.finPeople[pid]={...(S.finPeople[pid]||{}),hourly:h};if(S.people[pid])S.people[pid].hourly=h;
+  const{error}=await sb.from("fin_docs").upsert({collection:"people",id:pid,data:S.finPeople[pid],updated_at:new Date().toISOString()});if(error)toast("Couldn't save the hourly cost: "+error.message)}
+
 /* ---------- HR requests (salaries and new roles waiting for Finance) ---------- */
 async function loadHR(){
-  const[a,b,c,d]=await Promise.all([sb.from("hr_salaries").select("*").order("proposed_at",{ascending:false}).limit(300),sb.from("hr_openings").select("*").order("requested_at",{ascending:false}).limit(100),sb.rpc("hr_team"),sb.from("hr_events").select("*").order("event_date",{ascending:true}).limit(300)]);
+  const[a,b,c,d,e]=await Promise.all([sb.from("hr_salaries").select("*").order("proposed_at",{ascending:false}).limit(300),sb.from("hr_openings").select("*").order("requested_at",{ascending:false}).limit(100),sb.rpc("hr_team"),sb.from("hr_events").select("*").order("event_date",{ascending:true}).limit(300),sb.rpc("team_directory")]);
   if(a.error||b.error)return;
   HR.sal=a.data||[];HR.opn=b.data||[];HR.evt=(d&&!d.error&&d.data)||[];HR.team=Object.fromEntries((c.data||[]).map(e=>[e.id,e.name]));HR.ready=true;
+  if(e&&!e.error){HR.dir=e.data||[];HR.dirErr=""}else HR.dirErr=(e&&e.error&&e.error.message)||"";buildTeam();
   const ids=new Set([...HR.sal,...HR.opn,...HR.evt].filter(x=>x.status==="pending").map(x=>x.id));
   if(HR.known){const fresh=[...ids].filter(i=>!HR.known.has(i));if(fresh.length){const o=HR.opn.find(x=>x.id===fresh[0]),sv=HR.sal.find(x=>x.id===fresh[0]),ev=HR.evt.find(x=>x.id===fresh[0]);toast(o?"HR requested a new role: "+o.title:ev?"HR asked for a budget: "+ev.title:"HR proposed pay for "+hrName(sv))}}
   HR.known=ids;
-  if(!HR.chan){HR.chan=sb.channel("fin-hr").on("postgres_changes",{event:"*",schema:"public",table:"hr_salaries"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_openings"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_events"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).subscribe()}
+  if(!HR.chan){HR.chan=sb.channel("fin-hr").on("postgres_changes",{event:"*",schema:"public",table:"hr_salaries"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_openings"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_events"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_records"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).subscribe()}
   render();
 }
 const hrPend=()=>({sal:HR.sal.filter(x=>x.status==="pending"),opn:HR.opn.filter(x=>x.status==="pending"),evt:HR.evt.filter(x=>x.status==="pending")});
@@ -392,6 +419,7 @@ function attention(st){
   const est=st.ms.filter(m=>S.actuals[m].basis);if(est.length)out.push(["info",`${est.map(fmtYM).join(", ")} ${est.length>1?"are":"is"} estimated`,"Replace with the accountant's P&L when it arrives, for exact figures.",["books","pl"]]);
   if(!Object.values(S.invoices).some(v=>v.month===lastM)&&!(S.actuals[lastM]&&!S.actuals[lastM].basis))out.push(["info",`Create the ${MON_S(lastM)} invoice`,"So last month's income shows up straight away.",["invoices",""]]);
   const unpaid=Object.values(S.invoices).filter(v=>invStatus(v)==="sent"&&v.month<lastM);if(unpaid.length)out.push(["warn",`${plural(unpaid.length,"invoice")} not paid yet`,unpaid.map(v=>`${v.number||fmtYM(v.month)} · ${EU(invTotal(v))}`).join(", ")+". Chase payment or check the latest statement.",["invoices",""]]);
+  {const np=Object.values(S.people).filter(p=>isLive(p)&&isEmp(p)&&!p.pay);if(np.length)out.push(["info",`${plural(np.length,"team member")} without pay in HR`,np.map(p=>p.name).join(", ")+". HR proposes the salary and you confirm it, so payroll stays right.",["team",""]])}
   if(!S.bank[lastM])out.push(["info",`Upload the ${MON_S(lastM)} bank statement`,"Updates your cash and checks every payment.",["books","up"]]);
   if(!out.length)out.push(["good","All clear","Nothing needs your attention right now.",null]);
   return out;
@@ -841,13 +869,14 @@ function lastRaise(p){const h=(p.history||[]).filter(x=>x.type==="salary"&&n(x.t
 function viewTeam(){
   const all=Object.entries(S.people),live=all.filter(([,p])=>isLive(p)),gone=all.filter(([,p])=>!isLive(p));
   const srt=a=>a.sort((x,y)=>n(y[1].salary)-n(x[1].salary)||String(x[1].name).localeCompare(y[1].name));
-  const emp=srt(live.filter(([,p])=>isEmp(p))),fl=srt(live.filter(([,p])=>!isEmp(p)));
-  const row=([id,p])=>{const r=isEmp(p)?lastRaise(p):null;return `<tr${isLive(p)?"":` class="gone"`}><td><strong>${esc(p.name)}</strong>${p.joined?`<br><span class="tag">Since ${fmtD(p.joined)} · ${tenure(p.joined)}</span>`:""}</td><td>${esc(p.role)}${p.notes?`<br><span class="tag">${esc(p.notes)}</span>`:""}</td><td class="r num">${isEmp(p)?money(p.salary):"–"}${r?`<br><span class="inc">+${r.pct.toFixed(1)}% · ${fmtD(r.d)}</span>`:""}</td><td class="r"><button class="row-btn" data-act="editP" data-id="${esc(id)}">${isLive(p)?"Edit":"View"}</button></td></tr>`};
+  const emp=srt(live.filter(([,p])=>isEmp(p))),fl=srt(live.filter(([,p])=>!isEmp(p)));const flPay=fl.reduce((a,[,p])=>a+n(p.salary),0);
+  const row=([id,p])=>{const r=isEmp(p)?lastRaise(p):null;return `<tr${isLive(p)?"":` class="gone"`}><td><strong>${esc(p.name)}</strong>${p.joined?`<br><span class="tag">Since ${fmtD(p.joined)} · ${tenure(p.joined)}</span>`:""}</td><td>${esc(p.role)}${p.notes?`<br><span class="tag">${esc(p.notes)}</span>`:""}</td><td class="r num">${p.pay?(p.pay.cycle==="Monthly"||p.pay.cycle==="Yearly"?money(p.salary)+(p.pay.cycle==="Yearly"?`<br><span class="tag">${money(p.pay.amount)} a year</span>`:""):money(p.pay.amount)+`<br><span class="tag">${esc(p.pay.cycle.toLowerCase())}</span>`):isLive(p)?`<span class="tag">Not set in HR</span>`:"–"}${(p.pending||[]).length?`<br><button class="row-btn" data-act="goto" data-tab="hr" data-v="">Waiting for you: ${money(p.pending[0].amount)}</button>`:""}${r?`<br><span class="inc">+${r.pct.toFixed(1)}% · ${fmtD(r.d)}</span>`:""}</td><td class="r"><a class="row-btn" href="${esc(hrLink(id))}" target="_blank" rel="noopener" title="Open ${esc(p.name)} in Growfast HR">HR ↗</a></td></tr>`};
   const head=`<thead><tr><th>Name</th><th>Role</th><th class="r">Monthly pay</th><th></th></tr></thead>`;
-  return `<section class="head"><div><h2>Team</h2><p>${emp.length} on monthly pay · ${money(payroll())} a month · ${fl.length} freelancers &amp; vendors paid per job.</p></div><button class="btn p" data-act="editP">Add person</button></section>
-  <section class="card"><h3 style="margin-bottom:8px">Monthly pay</h3>${emp.length?`<div class="scroll"><table>${head}<tbody>${emp.map(row).join("")}<tr class="tot"><td colspan="2">Monthly payroll</td><td class="r num">${money(payroll())}</td><td></td></tr></tbody></table></div>`:`<p class="empty">Nobody on monthly pay yet.</p>`}</section>
-  <section class="card"><h3 style="margin-bottom:8px">Freelancers &amp; vendors</h3>${fl.length?`<div class="scroll"><table>${head}<tbody>${fl.map(row).join("")}</tbody></table></div>`:`<p class="empty">No freelancers yet.</p>`}
-  ${gone.length?`<details class="past"><summary>Past team &amp; vendors (${gone.length})</summary><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th class="r">Last pay</th><th></th></tr></thead><tbody>${gone.map(([id,p])=>row([id,{...p,notes:`Left ${fmtD(p.leftOn)}${p.leftReason?" · "+p.leftReason:""}`}])).join("")}</tbody></table></div></details>`:""}</section>`;
+  return `<section class="head"><div><h2>Team</h2><p>${emp.length} team members · ${money(payroll())} a month · ${fl.length} freelancers &amp; vendors. The team list comes from Growfast HR: add people, change pay or mark someone as left there.</p></div><a class="btn p" href="${HR_URL}" target="_blank" rel="noopener">Manage team in HR ↗</a></section>
+  ${!HR.dir?`<div class="banner">${HR.dirErr?"Couldn't load the team from HR: "+esc(HR.dirErr):"Loading the team from HR…"}</div>`:""}
+  <section class="card"><h3 style="margin-bottom:8px">Team members</h3>${emp.length?`<div class="scroll"><table>${head}<tbody>${emp.map(row).join("")}<tr class="tot"><td colspan="2">Monthly payroll</td><td class="r num">${money(payroll())}</td><td></td></tr></tbody></table></div>`:`<p class="empty">Nobody in the team yet. Add people in Growfast HR.</p>`}</section>
+  <section class="card"><h3 style="margin-bottom:8px">Freelancers &amp; vendors</h3>${fl.length?`<div class="scroll"><table>${head}<tbody>${fl.map(row).join("")}${flPay?`<tr class="tot"><td colspan="2">Fixed monthly rates</td><td class="r num">${money(flPay)}</td><td></td></tr>`:""}</tbody></table></div>`:`<p class="empty">No freelancers or vendors yet. Add them in Growfast HR.</p>`}
+  ${gone.length?`<details class="past"><summary>Past team &amp; vendors (${gone.length})</summary><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th class="r">Last pay</th><th></th></tr></thead><tbody>${gone.map(([id,p])=>row([id,{...p,notes:p.leftOn?`Left ${fmtD(p.leftOn)}`:p.hrStatus}])).join("")}</tbody></table></div></details>`:""}</section>`;
 }
 function viewExpenses(){
   const all=Object.entries(S.expenses),live=all.filter(([,e])=>isLive(e)).sort((a,b)=>n(b[1].amount)-n(a[1].amount)),gone=all.filter(([,e])=>!isLive(e));
@@ -998,7 +1027,7 @@ function openPJ(id){
     const main=d.billing==="monthly"?d.monthly:d.billing==="hourly"?(d.hours&&d.rate):d.amount;
     if(!main){toast(d.billing==="hourly"?"Add the hours and the rate":"Add the price, or pick people and hours");return}
     /* remember hourly costs on people (freelancers, or anyone whose cost was changed) */
-    team.forEach(t=>{const x=S.people[t.pid];if(!x)return;const auto=n(x.salary)?Math.round(n(x.salary)/PJ_HRS):0;if(n(t.rate)&&n(t.rate)!==pjCostH(x)&&n(t.rate)!==auto)put("people",t.pid,{...x,hourly:n(t.rate)})});
+    team.forEach(t=>{const x=S.people[t.pid];if(!x)return;const auto=n(x.salary)?Math.round(n(x.salary)/PJ_HRS):0;if(n(t.rate)&&n(t.rate)!==pjCostH(x)&&n(t.rate)!==auto)setHourly(t.pid,n(t.rate))});
     put("projfin",p.id,{...d,team:team.map(t=>({pid:t.pid,name:t.name,hours:n(t.hours),rate:n(t.rate)})),other:c.other,margin:c.mg,cost:c.cost||"",manual,project:p.name,updatedAt:new Date().toISOString()});
     sheet.innerHTML="";toast("Price saved for "+p.name)};
   sheet.onclick=e=>{
@@ -1088,7 +1117,7 @@ app.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)re
   if(k==="cat"){S.open=S.open===a.dataset.k?null:a.dataset.k;render()}
   else if(k==="bv"){S.bookView=a.dataset.v;render()}
   else if(k==="bm"){S.bankMonth=a.dataset.m;render()}
-  else if(k==="editP")openSheet("p",a.dataset.id);
+  else if(k==="editP"){if(a.dataset.id)window.open(hrLink(a.dataset.id),"_blank","noopener");else window.open(HR_URL,"_blank","noopener")}
   else if(k==="editE")openSheet("e",a.dataset.id);
   else if(k==="cash")openCash();
   else if(k==="upOpen"){S.up={stage:"pick"};render()}
@@ -1162,7 +1191,7 @@ document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/
 sres.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sres.hidden=true;
   if(b.dataset.s==="b"){S.tab="books";S.bookView="bank";S.bankMonth=b.dataset.m;render();window.scrollTo(0,0)}
   else if(b.dataset.s==="pl"){S.tab="books";S.bookView="pl";render()}
-  else if(b.dataset.s==="p"){S.tab="team";render();openSheet("p",b.dataset.id)}
+  else if(b.dataset.s==="p"){S.tab="team";render();window.open(hrLink(b.dataset.id),"_blank","noopener")}
   else if(b.dataset.s==="e"){S.tab="expenses";render();openSheet("e",b.dataset.id)}});
 document.addEventListener("click",e=>{const m=document.getElementById("acct");if(m.open&&(!e.target.closest("#acct")||e.target.closest("#acct button")))m.open=false});
 document.getElementById("pw").addEventListener("click",()=>{
