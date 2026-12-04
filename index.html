@@ -893,7 +893,7 @@ function pjSched(p,d){
   return out;
 }
 function pjBill(d){if(!d)return"";const c=d.cur==="EUR"?"€":"₹",f=v=>c+inr.format(Math.round(n(v)));
-  return d.billing==="monthly"?`${f(d.monthly)} a month`:d.billing==="hourly"?`${inr.format(n(d.hours))} h × ${f(d.rate)}`:`${f(d.amount)} fixed · ${d.advance===""||d.advance==null?50:n(d.advance)}% advance`}
+  return d.billing==="monthly"?`${f(d.monthly)} a month`:d.billing==="hourly"?`${inr.format(n(d.hours))} h × ${f(d.rate)}`:`${f(d.amount)} fixed${n(d.fhours)?` · ${inr.format(n(d.fhours))} h${n(d.frate)?" × "+f(d.frate):""}`:""} · ${d.advance===""||d.advance==null?50:n(d.advance)}% advance`}
 function pjBadge(){const k=pjNeeds().length;["pjN","pjN2"].forEach(i=>{const b=document.getElementById(i);if(b){b.hidden=!k;b.textContent=k}})}
 function pjBanner(){const k=pjNeeds();if(!k.length)return"";
   return `<section class="card hrban"><div><strong>${plural(k.length,"new project")} ${k.length>1?"need":"needs"} a price</strong><p>${esc(k.slice(0,4).map(p=>p.name+(p.client?" · "+p.client:"")).join(", "))}</p></div><button class="btn p" data-pj="open">Set prices</button></section>`}
@@ -956,7 +956,7 @@ function openPJ(id){
   <div class="pjsec"><h4>3. How we charge the client</h4>
   <div class="grid2"><label>Billing<select name="billing">${opt("fixed","Fixed price, paid in parts",d0.billing)}${opt("monthly","Monthly retainer",d0.billing)}${opt("hourly","Hourly",d0.billing)}</select></label>
   <label>Currency<select name="cur">${opt("INR","₹ Rupees",d0.cur)}${opt("EUR","€ Euros",d0.cur)}</select></label></div>
-  <div class="grid2" data-g="fixed"><label>Project price<input name="amount" type="number" min="0" inputmode="decimal" value="${esc(d0.amount??"")}"></label><label>Advance at start (%)<input name="advance" type="number" min="0" max="100" value="${esc(d0.advance??50)}"></label></div>
+  <div class="grid2" data-g="fixed"><label>Fixed hours <span class="tag">(optional)</span><input name="fhours" type="number" min="0" step="0.5" inputmode="decimal" placeholder="e.g. 40" value="${esc(d0.fhours??"")}"></label><label>Rate per hour<input name="frate" type="number" min="0" inputmode="decimal" placeholder="Hours × rate = price" value="${esc(d0.frate??"")}"></label><label>Project price<input name="amount" type="number" min="0" inputmode="decimal" value="${esc(d0.amount??"")}"></label><label>Advance at start (%)<input name="advance" type="number" min="0" max="100" value="${esc(d0.advance??50)}"></label></div>
   <div class="grid2" data-g="monthly"><label>Amount per month<input name="monthly" type="number" min="0" inputmode="decimal" value="${esc(d0.monthly??"")}"></label></div>
   <div class="grid2" data-g="hourly"><label>Hours<input name="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(d0.hours??"")}"></label><label>Rate per hour<input name="rate" type="number" min="0" inputmode="decimal" value="${esc(d0.rate??"")}"></label></div>
   <p class="tag" id="pjAuto" style="margin:0"></p></div>
@@ -971,10 +971,10 @@ function openPJ(id){
   const toCur=v=>f.cur.value==="EUR"?Math.round(v/pjFx()):Math.round(v);
   /* fill the billing fields from the suggested price, unless someone typed their own */
   const autofill=c=>{if(manual||!c.price)return;const b=f.billing.value;
-    if(b==="fixed")f.amount.value=toCur(c.price);
+    if(b==="fixed"){f.amount.value=toCur(c.price);if(c.hrs){f.fhours.value=c.hrs;f.frate.value=toCur(c.rateH)}}
     else if(b==="hourly"){f.hours.value=c.hrs;f.rate.value=toCur(c.rateH)}
     else{const k=pjMonths(p);f.monthly.value=toCur(k?c.price/k:c.price)}};
-  const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),notes:f.notes.value.trim()});
+  const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),fhours:f.fhours.value===""?"":n(f.fhours.value),frate:f.frate.value===""?"":n(f.frate.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),notes:f.notes.value.trim()});
   const upd=()=>{
     const c=calc();autofill(c);const d={...read(),cost:c.cost};
     team.forEach((t,i)=>{const el=f.querySelector(`[data-tc="${i}"]`);if(el)el.textContent=money(n(t.hours)*n(t.rate))});
@@ -987,7 +987,11 @@ function openPJ(id){
   chips();rows();upd();
   f.addEventListener("input",e=>{const t=e.target;
     if(t.dataset.tr!=null){team[+t.dataset.tr][t.dataset.k]=t.value===""?"":n(t.value)}
-    else if(["amount","monthly","hours","rate"].includes(t.name))manual=true;
+    else if(["amount","monthly","hours","rate","fhours","frate"].includes(t.name)){manual=true;
+      const fh=n(f.fhours.value),fr=n(f.frate.value);
+      if((t.name==="fhours"||t.name==="frate")&&fh&&fr)f.amount.value=Math.round(fh*fr*100)/100;
+      else if(t.name==="amount"&&fh&&n(f.amount.value))f.frate.value=Math.round(n(f.amount.value)/fh*100)/100;
+      else if(t.name==="fhours"&&fh&&!fr&&n(f.amount.value))f.frate.value=Math.round(n(f.amount.value)/fh*100)/100}
     upd()});
   f.addEventListener("change",e=>{if(e.target.name==="billing"||e.target.name==="cur"){if(e.target.name==="billing")manual=false}upd()});
   f.onsubmit=e=>{e.preventDefault();const d=read(),c=calc();
