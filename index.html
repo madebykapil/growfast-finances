@@ -73,7 +73,7 @@ select,input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
 body.anon .tabs{display:none}
 .auth{max-width:420px;width:100%;margin:6vh auto 0;display:grid;gap:14px}
 .auth form{display:grid;gap:12px}.auth label{display:grid;gap:4px;font-size:14px;font-weight:600}
-.auth h2{font-size:34px}.auth .seg{justify-self:start}.msg{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--sunk)}.msg.err{background:var(--warnbg);color:var(--warn)}
+.auth h2{font-size:34px}.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.names button{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;font-weight:600;cursor:pointer}.names button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.auth .seg{justify-self:start}.msg{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--sunk)}.msg.err{background:var(--warnbg);color:var(--warn)}
 .up{display:grid;gap:14px}.drop{display:grid;place-items:center;text-align:center;gap:6px;border:2px dashed var(--line);border-radius:14px;padding:22px;cursor:pointer;background:var(--bg)}
 .drop:hover,.drop.over{border-color:var(--acc)}.drop strong{font-size:16px}.drop input{display:none}
 .ups{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
@@ -168,7 +168,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
     <button class="tab" role="tab" data-tab="invoices">Invoices</button>
   </nav>
   <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
-  <details class="acm" id="acct" hidden><summary class="row-btn" aria-label="Account">Account ▾</summary><div><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></div></details>
+  <details class="acm" id="acct" hidden><summary class="row-btn" aria-label="Account">Account ▾</summary><div><a class="row-btn" id="adm" href="https://admin.growfast.agency" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none;padding:0 10px;min-height:40px">Manage access ↗</a><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></div></details>
 </div></header>
 <main id="app"><p class="empty">Loading your ledger…</p></main>
 <div id="sheet"></div>
@@ -178,7 +178,8 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 const S={tab:"overview",people:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},clients:{},items:{},invEdit:null,up:null,log:[]};
 const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_imEag_78uDzZEoowJJqjTw_A9uEbCe-";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const AUTH={mode:"in",msg:"",err:false,busy:false};
+const AUTH={mode:"pin",msg:"",err:false,busy:false};let DIRMAP={};
+const isPinMail=e=>/@pin\.growfast\.agency$/i.test(e||"");const nameOf=e=>{const m=String(e||"").match(/^e-([0-9a-f-]{36})@pin/i);return m&&DIRMAP[m[1]]?DIRMAP[m[1]]:String(e||"").split("@")[0]};
 try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices"].includes(t))S.tab=t}catch(e){}
 const n=v=>+v||0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -503,7 +504,7 @@ function openPL(m){
     const incomeLines=get("inc"),income=incomeLines.reduce((a,x)=>a+x[1],0);
     const cats=CATS.map(([k])=>{const ls=get(k);return{key:k,name:PE_NAMES[k],lines:ls,total:Math.round(ls.reduce((a,x)=>a+x[1],0)*100)/100}});
     const exp=Math.round(cats.reduce((a,c)=>a+c.total,0)*100)/100;
-    put("actuals",mm,{month:mm,income:Math.round(income*100)/100,incomeLines,cats,expenses:exp,profit:Math.round((income-exp)*100)/100,source:"Entered by "+(AUTH.email||"accountant"),enteredAt:new Date().toISOString()});
+    put("actuals",mm,{month:mm,income:Math.round(income*100)/100,incomeLines,cats,expenses:exp,profit:Math.round((income-exp)*100)/100,source:"Entered by "+(AUTH.name||AUTH.email||"accountant"),enteredAt:new Date().toISOString()});
     sheet.innerHTML="";toast(fmtYM(mm)+" saved");setTimeout(loadLog,800)};
   sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 }
@@ -513,7 +514,7 @@ function ago(t){const d=(Date.now()-new Date(t))/6e4;if(d<1)return"just now";if(
 function viewLog(){
   const L=(S.log||[]).filter(x=>x&&x.at&&x.email&&x.collection!=="rules"&&x.email!=="system");S.logShown=L;
   if(!L.length)return "";
-  const who=e=>e===AUTH.email?"You":esc(e.split("@")[0]);
+  const who=e=>e===AUTH.email?"You":esc(nameOf(e));
   const what=x=>{const c=COLNAME[x.collection]||x.collection;const nm=x.collection==="actuals"||x.collection==="bank"||x.collection==="invoices"?(/^\d{4}-\d{2}$/.test(x.doc_id)?fmtYM(x.doc_id):x.summary):x.summary;return `${x.action} ${c}${x.collection==="settings"?"":` <b>${esc(nm)}</b>`}`};
   const canUndo=x=>x.action==="added"||x.before;
   return `<section class="card"><div class="head" style="margin-bottom:6px"><h3>Recent changes</h3><span class="tag">Who changed what · Undo puts it back as it was</span></div><div class="log">${L.slice(0,10).map((x,i)=>`<div><span><b>${who(x.email)}</b> ${what(x)}</span><span class="tag">${ago(x.at)}${canUndo(x)?` <button class="undo" data-act="undo" data-i="${i}">Undo</button>`:""}</span></div>`).join("")}</div></section>`;
@@ -756,10 +757,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")sheet.innerHTML=""})
 const app=document.getElementById("app");
 function viewAuth(){
   const m=AUTH.mode,email=esc(AUTH.email||"");
-  const seg=m==="in"||m==="up"?`<div class="seg" role="group"><button type="button" data-auth="in" aria-pressed="${m==="in"}">Sign in</button><button type="button" data-auth="up" aria-pressed="${m==="up"}">Create account</button></div>`:"";
-  const title={in:"Sign in",up:"Create your account",forgot:"Reset your password",newpw:"Choose a new password",denied:"No access"}[m];
+  const seg=m==="in"||m==="up"||m==="pin"?`<div class="seg" role="group"><button type="button" data-auth="pin" aria-pressed="${m==="pin"}">Team PIN</button><button type="button" data-auth="in" aria-pressed="${m==="in"}">Email</button><button type="button" data-auth="up" aria-pressed="${m==="up"}">Create account</button></div>`:"";
+  const title={in:"Sign in",pin:"Sign in",up:"Create your account",forgot:"Reset your password",newpw:"Choose a new password",denied:"No access"}[m];
   let f="";
-  if(m==="denied")f=`<p>You're signed in as <strong>${esc(AUTH.email)}</strong>, but this email isn't allowed to see Growfast finances. Ask Kapil to add it.</p><button class="btn" type="button" data-auth="signout">Sign out</button>`;
+  if(m==="pin")f=AUTH.dir?`<p class="tag" style="margin:0">Same name and PIN as Growfast Teams. Access is set in Growfast Admin.</p><div class="names" id="names">${AUTH.dir.map(d=>`<button type="button" data-pick="${esc(d.id)}" class="${AUTH.pick===d.id?"on":""}">${esc(d.name)}</button>`).join("")}</div><form id="af"><label>PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="4 to 6 digits" required></label><button class="btn p" ${AUTH.busy?"disabled":""}>Sign in</button></form>`:`<p class="tag">Loading the team list…</p>`;
+  else if(m==="denied")f=`<p>You're signed in as <strong>${esc(AUTH.name||AUTH.email)}</strong>, but you don't have access to Growfast finances yet. An admin can turn it on in Growfast Admin (admin.growfast.agency).</p><button class="btn" type="button" data-auth="signout">Sign out</button>`;
   else if(m==="newpw")f=`<form id="af"><label>New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn p" ${AUTH.busy?"disabled":""}>Save password</button></form>`;
   else f=`<form id="af"><label>Email<input name="email" type="email" autocomplete="email" value="${email}" required></label>${m!=="forgot"?`<label>Password<input name="pw" type="password" minlength="8" autocomplete="${m==="up"?"new-password":"current-password"}" required></label>`:""}
     <button class="btn p" ${AUTH.busy?"disabled":""}>${m==="in"?"Sign in":m==="up"?"Create account":"Send reset link"}</button></form>
@@ -810,7 +812,7 @@ app.addEventListener("drop",e=>{const d=e.target.closest(".drop");if(!d)return;e
 render();
 async function afterLogin(session){
   if(!session){S.mode="auth";render();return}
-  AUTH.email=session.user.email;
+  AUTH.email=session.user.email;loadDir().then(()=>{AUTH.name=nameOf(AUTH.email);if(S.mode==="db")render()});document.getElementById("pw").hidden=isPinMail(AUTH.email);
   const {data:ok,error}=await sb.rpc("fin_is_allowed");
   if(error||!ok){S.mode="auth";AUTH.mode="denied";render();return}
   S.mode="loading";app.innerHTML='<p class="empty">Loading your ledger…</p>';render();await loadAll();
@@ -820,7 +822,7 @@ sb.auth.onAuthStateChange((ev,session)=>{
   if(ev==="SIGNED_OUT"){S.mode="auth";AUTH.mode="in";render();return}
   if(ev==="SIGNED_IN"&&S.mode!=="db"&&AUTH.mode!=="newpw")afterLogin(session);
 });
-sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session)});
+sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session);if(!data.session)loadDir()});
 document.getElementById("out").addEventListener("click",()=>sb.auth.signOut());
 /* ---------- search ---------- */
 const qEl=document.getElementById("q"),sres=document.getElementById("sres");
@@ -857,11 +859,16 @@ document.getElementById("pw").addEventListener("click",()=>{
   sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 });
 app.addEventListener("click",e=>{const b=e.target.closest("[data-auth]");if(!b)return;const k=b.dataset.auth;
-  if(k==="signout"){sb.auth.signOut();return}AUTH.mode=k;AUTH.msg="";AUTH.err=false;render()});
+  if(k==="signout"){sb.auth.signOut();return}AUTH.mode=k;AUTH.msg="";AUTH.err=false;if(k==="pin")loadDir();render()});
+app.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;AUTH.pick=b.dataset.pick;document.querySelectorAll("[data-pick]").forEach(x=>x.classList.toggle("on",x===b));app.querySelector('[name=pin]')?.focus()});
+async function loadDir(){if(AUTH.dir)return;const{data}=await sb.rpc("login_directory");AUTH.dir=(data||[]).filter(d=>d.claimed);DIRMAP=Object.fromEntries((data||[]).map(d=>[d.id,d.name]));if(S.mode==="auth")render()}
 app.addEventListener("submit",async e=>{if(e.target.id!=="af")return;e.preventDefault();const f=new FormData(e.target);const email=String(f.get("email")||"").trim().toLowerCase(),pw=String(f.get("pw")||"");
   AUTH.email=email||AUTH.email;AUTH.busy=true;AUTH.msg="";render();let r;const redirect=location.origin;
   try{
-    if(AUTH.mode==="in"){r=await sb.auth.signInWithPassword({email,password:pw});if(!r.error){AUTH.busy=false;return}}
+    if(AUTH.mode==="pin"){const pin=String(f.get("pin")||"").trim();if(!AUTH.pick){AUTH.msg="Pick your name first";AUTH.err=true;AUTH.busy=false;render();return}
+      const res=await fetch(SB_URL+"/functions/v1/pin-auth",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY},body:JSON.stringify({action:"login",employee_id:AUTH.pick,pin})});const j=await res.json();
+      if(!res.ok||!j.session){r={error:{message:j.error||"Wrong PIN"}}}else{await sb.auth.setSession(j.session);AUTH.busy=false;return}}
+    else if(AUTH.mode==="in"){r=await sb.auth.signInWithPassword({email,password:pw});if(!r.error){AUTH.busy=false;return}}
     else if(AUTH.mode==="up"){r=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect}});if(!r.error){if(r.data.session){AUTH.busy=false;return}AUTH.mode="in";AUTH.msg="Account created. We've emailed you a confirmation link: open it, then come back here and sign in.";AUTH.err=false}}
     else if(AUTH.mode==="forgot"){r=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(!r.error){AUTH.msg="If that email has an account, a reset link is on its way.";AUTH.err=false}}
     else if(AUTH.mode==="newpw"){r=await sb.auth.updateUser({password:pw});if(!r.error){AUTH.mode="in";const {data}=await sb.auth.getSession();AUTH.busy=false;afterLogin(data.session);return}}
