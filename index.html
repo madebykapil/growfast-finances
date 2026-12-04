@@ -113,7 +113,7 @@ tr.flag td{background:var(--warnbg)}td select{min-height:36px;font-size:14px;pad
 .sres{position:absolute;top:calc(100% + 6px);right:0;width:min(560px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:15;padding:8px}
 .sres h4{margin:10px 8px 4px;font:600 12px var(--f-b);color:var(--mut)}.sres button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer}
 .sres button:hover,.sres button:focus-visible{background:var(--sunk)}.sres .tot{margin:4px 8px 8px;font-size:13px;color:var(--mut)}
-body.anon .srch{display:none}
+body.anon .srch,body.anon .sbtn{display:none!important}
 @media(max-width:900px){.hero,.grid2c{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.top{position:static}.hstats,.vgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mrow{grid-template-columns:minmax(0,1fr) auto}.mrow .mtrack{grid-column:1/-1;grid-row:2}.srch{max-width:none;order:3;flex-basis:100%}}
 @media(prefers-reduced-motion:no-preference){.hero .big{animation:rise .5s ease-out}@keyframes rise{from{opacity:0;transform:translateY(6px)}}}
@@ -192,6 +192,39 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 .hrhist{display:grid;gap:0}.hrhist div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.hrhist div:first-child{border-top:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:30}
 @media(max-width:600px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tab{flex:none;padding:0 12px}.sticky td:first-child{min-width:130px}table{font-size:14px}.chart{gap:4px;height:220px}.col .pl{display:none}.xl{gap:4px;font-size:12px}th,td{padding:8px}}
+
+/* top bar: search behind an icon, account as an icon; phones and tablets: sections in a bottom bar */
+.sbtn,.mnav,.aci{display:none}
+@media all{
+  .top-in{flex-wrap:nowrap;gap:8px;position:relative}
+  .sbtn{display:grid;place-items:center;border:1px solid var(--line);background:var(--card);width:42px;height:42px;border-radius:999px;cursor:pointer;color:var(--ink);flex:none}
+  .sbtn svg{width:18px;height:18px}
+  .srch{display:none;position:absolute;right:16px;width:min(420px,calc(100% - 32px));top:calc(100% + 6px);max-width:none;z-index:6}
+  .top.sopen .srch{display:block}.top.sopen .srch input{box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .acm summary.row-btn{width:42px;height:42px;min-height:42px;padding:0;border-radius:999px;justify-content:center;border:1px solid var(--line);background:var(--card)}
+  .acl{display:none}.aci{display:block;width:19px;height:19px}
+  .tab{padding:0 12px}
+}
+@media(max-width:980px){
+  .top{position:sticky}
+  .top-in{padding:8px 14px}
+  .top .tabs{display:none}
+  .brand svg{height:20px}.brand span{font-size:17px}
+  .srch{left:12px;right:12px;width:auto}
+  body:not(.anon) .mnav{display:grid}
+  .mnav{position:fixed;left:0;right:0;bottom:0;z-index:15;grid-template-columns:repeat(5,minmax(0,1fr));background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+  .mt{position:relative;border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:54px;border-radius:14px;color:var(--mut);font-weight:600;font-size:11px;cursor:pointer}
+  .mt svg{width:22px;height:22px}
+  .mt[aria-selected=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+  .mt .tb{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;font-size:11px;font-style:normal}
+  body:not(.anon) main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .mmore{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.3)}
+  .mmore-in{position:absolute;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;display:grid;box-shadow:0 20px 40px rgba(0,0,0,.25);max-width:420px;margin-left:auto}
+  .mt2{display:flex;align-items:center;gap:14px;border:0;background:none;min-height:52px;padding:0 14px;border-radius:12px;font-weight:600;font-size:16px;cursor:pointer;color:var(--ink);text-align:left}
+  .mt2 svg{width:22px;height:22px;color:var(--mut)}.mt2 .tb{margin-left:auto;font-style:normal}
+  .mt2[aria-selected=true]{background:var(--sunk)}
+}
+}
 </style>
 </head>
 <body>
@@ -206,9 +239,22 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
     <button class="tab" role="tab" data-tab="projects">Projects<span class="tb" id="pjN" hidden></span></button>
     <button class="tab" role="tab" data-tab="hr">HR<span class="tb" id="hrN" hidden></span></button>
   </nav>
+  <button class="sbtn" id="sbtn" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
   <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
-  <details class="acm" id="acct" hidden><summary class="row-btn" aria-label="Account">Account ▾</summary><div><a class="row-btn" id="adm" href="https://admin.growfast.agency" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none;padding:0 10px;min-height:40px">Manage access ↗</a><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></div></details>
+  <details class="acm" id="acct" hidden><summary class="row-btn" aria-label="Account"><span class="acl">Account ▾</span><svg class="aci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></summary><div><a class="row-btn" id="adm" href="https://admin.growfast.agency" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none;padding:0 10px;min-height:40px">Manage access ↗</a><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></div></details>
 </div></header>
+<nav class="mnav" id="mnav" aria-label="Sections">
+  <button class="mt" data-mt="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Overview</span></button>
+  <button class="mt" data-mt="books"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg><span>Books</span></button>
+  <button class="mt" data-mt="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span>Invoices</span></button>
+  <button class="mt" data-mt="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg><span>Projects</span><i class="tb" id="pjN2" hidden></i></button>
+  <button class="mt" data-mt="more" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span><i class="tb" id="moreN" hidden></i></button>
+</nav>
+<div class="mmore" id="mmore" hidden><div class="mmore-in" role="menu" aria-label="More sections">
+  <button class="mt2" data-mt="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 4 2.8 4 6"/></svg><span>Team</span></button>
+  <button class="mt2" data-mt="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Expenses</span></button>
+  <button class="mt2" data-mt="hr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg><span>HR requests</span><i class="tb" id="hrN2" hidden></i></button>
+</div></div>
 <main id="app"><p class="empty">Loading your ledger…</p></main>
 <div id="sheet"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -848,7 +894,7 @@ function pjSched(p,d){
 }
 function pjBill(d){if(!d)return"";const c=d.cur==="EUR"?"€":"₹",f=v=>c+inr.format(Math.round(n(v)));
   return d.billing==="monthly"?`${f(d.monthly)} a month`:d.billing==="hourly"?`${inr.format(n(d.hours))} h × ${f(d.rate)}`:`${f(d.amount)} fixed · ${d.advance===""||d.advance==null?50:n(d.advance)}% advance`}
-function pjBadge(){const b=document.getElementById("pjN");if(!b)return;const k=pjNeeds().length;b.hidden=!k;b.textContent=k}
+function pjBadge(){const k=pjNeeds().length;["pjN","pjN2"].forEach(i=>{const b=document.getElementById(i);if(b){b.hidden=!k;b.textContent=k}})}
 function pjBanner(){const k=pjNeeds();if(!k.length)return"";
   return `<section class="card hrban"><div><strong>${plural(k.length,"new project")} ${k.length>1?"need":"needs"} a price</strong><p>${esc(k.slice(0,4).map(p=>p.name+(p.client?" · "+p.client:"")).join(", "))}</p></div><button class="btn p" data-pj="open">Set prices</button></section>`}
 function viewProjects(){
@@ -1025,6 +1071,8 @@ function render(){
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
   const hn=hrPend().sal.length+hrPend().opn.length+hrPend().evt.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
+  {const hb2=document.getElementById("hrN2"),mb=document.getElementById("moreN");if(hb2){hb2.hidden=!hn;hb2.textContent=hn}if(mb){mb.hidden=!hn;mb.textContent=hn}
+   const inMore=["team","expenses","hr"].includes(S.tab);document.querySelectorAll("[data-mt]").forEach(b=>b.setAttribute("aria-selected",b.dataset.mt===S.tab||(b.dataset.mt==="more"&&inMore)))}
   pjBadge();
   app.innerHTML=(S.tab==="overview"?hrBanner()+pjBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,projects:viewProjects,hr:viewHR}[S.tab])();
   if(S.tab==="overview")drawProj();
@@ -1096,6 +1144,16 @@ function doSearch(){
 qEl.addEventListener("input",doSearch);qEl.addEventListener("focus",doSearch);
 qEl.addEventListener("keydown",e=>{if(e.key==="Escape"){qEl.value="";sres.hidden=true;qEl.blur()}});
 document.addEventListener("click",e=>{if(!e.target.closest(".srch"))sres.hidden=true});
+/* phone navigation */
+{const mm=document.getElementById("mmore"),mb=document.querySelector('[data-mt="more"]'),top=document.querySelector(".top"),sb=document.getElementById("sbtn");
+ const go=t=>{S.tab=t;try{localStorage.setItem("ledger-tab",t)}catch(_){}mm.hidden=true;mb.setAttribute("aria-expanded","false");render();window.scrollTo(0,0)};
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-mt]");
+  if(b){if(b.dataset.mt==="more"){mm.hidden=!mm.hidden;mb.setAttribute("aria-expanded",String(!mm.hidden))}else go(b.dataset.mt);return}
+  if(!mm.hidden&&!e.target.closest(".mmore-in"))mm.hidden=true;
+  if(sb&&e.target.closest("#sbtn")){const o=!top.classList.contains("sopen");top.classList.toggle("sopen",o);sb.setAttribute("aria-expanded",String(o));if(o)document.getElementById("q").focus();return}
+  if(top.classList.contains("sopen")&&!e.target.closest(".srch")){top.classList.remove("sopen");sb.setAttribute("aria-expanded","false")}});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){mm.hidden=true;top.classList.remove("sopen")}});}
+
 document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&S.mode==="db"){e.preventDefault();qEl.focus()}});
 sres.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sres.hidden=true;
   if(b.dataset.s==="b"){S.tab="books";S.bookView="bank";S.bankMonth=b.dataset.m;render();window.scrollTo(0,0)}
