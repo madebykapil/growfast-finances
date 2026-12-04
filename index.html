@@ -168,6 +168,16 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 .pjbar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55;border-radius:2px}
 .pjst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sunk);white-space:nowrap}
 .pjst[data-s="In progress"]{background:color-mix(in srgb,#5B4BFF 18%,var(--card))}.pjst[data-s="Waiting on client"]{background:color-mix(in srgb,#F59E0B 22%,var(--card))}.pjst[data-s="Completed"]{background:color-mix(in srgb,#19B26B 20%,var(--card))}
+.pjsec{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.pjsec h4{margin:0;font-size:15px}
+.pjchips{display:flex;flex-wrap:wrap;gap:8px}
+.pjchip{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:0 14px;font-weight:600;cursor:pointer;color:var(--ink)}
+.pjchip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.pjtm{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.9fr);gap:8px 10px;align-items:center}
+.pjtm input{min-width:0;width:100%}.pjtm .r{text-align:right}
+.pjsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:color-mix(in srgb,var(--acc) 10%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:14px;padding:14px}
+.pjsum>div{display:grid;gap:2px}.pjsum b{font-size:18px}.pjsum p{grid-column:1/-1}
+@media(max-width:560px){.pjsum{grid-template-columns:1fr 1fr}.pjtm{grid-template-columns:minmax(0,1fr) 88px 64px}.pjtm>.tag:nth-child(4),.pjtm [data-tc]{display:none}}
 .pjprev{display:grid;gap:4px;background:var(--sunk);border-radius:12px;padding:12px 14px;font-size:14px}
 .pjprev>span{display:flex;justify-content:space-between;gap:10px}.pjprev .pjtot{border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-weight:700}
 .hrban strong{font-size:17px}.hrban p{margin:2px 0 0;color:var(--mut);font-size:14px}
@@ -870,31 +880,82 @@ function viewProjects(){
   <section class="card"><h3 style="margin:0 0 10px">Priced projects (${priced.length})</h3>${priced.length?`<div class="scroll"><table class="pjt">${head}<tbody>${priced.map(row).join("")}</tbody></table></div>`:`<p class="empty">${PJ.list.length?"No open project has a price yet.":"No projects yet. Add them on projects.growfast.agency and they'll appear here."}</p>`}
   ${done.length?`<details class="past"><summary>Completed projects (${done.length})</summary><div class="scroll"><table class="pjt">${head}<tbody>${done.map(row).join("")}</tbody></table></div></details>`:""}</section>`;
 }
+const PJ_HRS=176; /* working hours in a month: 22 days x 8 h */
+const pjPeopleFin=()=>Object.entries(S.people||{}).filter(([,p])=>isLive(p)).sort((a,b)=>String(a[1].name).localeCompare(b[1].name));
+/* Hourly cost of a person: the hourly cost saved on them, else monthly salary / 176 h. */
+const pjCostH=p=>n(p.hourly)||(n(p.salary)?Math.round(n(p.salary)/PJ_HRS):0);
+const pjFirst=s=>String(s||"").trim().split(/\s+/)[0].toLowerCase();
+const pjMonths=p=>{const s=pjYM(p.start_date)||pjNow(),e=pjYM(p.due_date);if(!e||e<s)return 0;let k=1,m=s;while(m<e&&k<60){m=addM(m,1);k++}return k};
 function openPJ(id){
-  const p=PJ.list.find(x=>x.id===id);if(!p)return;const d0=pjPrice(p)||{billing:"fixed",cur:"INR",advance:50};
+  const p=PJ.list.find(x=>x.id===id);if(!p)return;
+  const saved=pjPrice(p),d0=saved||{billing:"fixed",cur:"INR",advance:50,margin:40};
+  const ppl=pjPeopleFin();
+  /* team: saved team, else the people on the project (matched by first name) */
+  let team=(d0.team||[]).map(t=>({...t}));
+  if(!saved||!d0.team){const want=pjPeople(p).map(pjFirst);ppl.forEach(([pid,x])=>{if(want.includes(pjFirst(x.name))&&!team.some(t=>t.pid===pid))team.push({pid,name:x.name,hours:"",rate:pjCostH(x)})})}
+  let manual=!!(saved&&(saved.manual||!saved.team));
   const opt=(v,l,cur)=>`<option value="${v}"${v===cur?" selected":""}>${l}</option>`;
-  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Project price"><h3>${esc(p.name)}</h3>
-  <p class="tag" style="margin:-6px 0 0">${esc([p.client,pjPeople(p).join(", "),`${p.start_date?fmtD(p.start_date):"No start date"} → ${p.due_date?fmtD(p.due_date):"no finish date"}`].filter(Boolean).join(" · "))}</p>
-  <div class="grid2"><label>How we charge<select name="billing">${opt("fixed","Fixed price, paid in parts",d0.billing)}${opt("monthly","Monthly retainer",d0.billing)}${opt("hourly","Hourly",d0.billing)}</select></label>
+  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" class="wide" aria-label="Project price"><h3>${esc(p.name)}</h3>
+  <p class="tag" style="margin:-6px 0 0">${esc([p.client,`${p.start_date?fmtD(p.start_date):"No start date"} → ${p.due_date?fmtD(p.due_date):"no finish date"}`].filter(Boolean).join(" · "))}</p>
+  <div class="pjsec"><h4>1. Who works on it, and for how long</h4>
+    <div class="pjchips" id="pjChips"></div>
+    <div id="pjTeam"></div>
+    <p class="tag" style="margin:0">Hourly cost = monthly salary ÷ ${PJ_HRS} working hours. For freelancers, type what they charge you per hour; it's remembered for next time.</p>
+  </div>
+  <div class="pjsec"><h4>2. Other costs and the margin you want</h4>
+    <div class="grid2"><label>Other costs (₹)<input name="other" type="number" min="0" inputmode="decimal" placeholder="Tools, ads, stock photos" value="${esc(d0.other??(saved&&!d0.team?d0.cost??"":""))}"></label>
+    <label>Margin you want (%)<input name="margin" type="number" min="0" max="90" inputmode="decimal" value="${esc(d0.margin??40)}"></label></div>
+  </div>
+  <div class="pjsum" id="pjSum"></div>
+  <div class="pjsec"><h4>3. How we charge the client</h4>
+  <div class="grid2"><label>Billing<select name="billing">${opt("fixed","Fixed price, paid in parts",d0.billing)}${opt("monthly","Monthly retainer",d0.billing)}${opt("hourly","Hourly",d0.billing)}</select></label>
   <label>Currency<select name="cur">${opt("INR","₹ Rupees",d0.cur)}${opt("EUR","€ Euros",d0.cur)}</select></label></div>
   <div class="grid2" data-g="fixed"><label>Project price<input name="amount" type="number" min="0" inputmode="decimal" value="${esc(d0.amount??"")}"></label><label>Advance at start (%)<input name="advance" type="number" min="0" max="100" value="${esc(d0.advance??50)}"></label></div>
   <div class="grid2" data-g="monthly"><label>Amount per month<input name="monthly" type="number" min="0" inputmode="decimal" value="${esc(d0.monthly??"")}"></label></div>
-  <div class="grid2" data-g="hourly"><label>Estimated hours<input name="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(d0.hours??"")}"></label><label>Rate per hour<input name="rate" type="number" min="0" inputmode="decimal" value="${esc(d0.rate??"")}"></label></div>
-  <label>What it costs us (₹, optional)<input name="cost" type="number" min="0" inputmode="decimal" placeholder="Freelancers, tools, ads spend" value="${esc(d0.cost??"")}"></label>
+  <div class="grid2" data-g="hourly"><label>Hours<input name="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(d0.hours??"")}"></label><label>Rate per hour<input name="rate" type="number" min="0" inputmode="decimal" value="${esc(d0.rate??"")}"></label></div>
+  <p class="tag" id="pjAuto" style="margin:0"></p></div>
   <label>Notes<input name="notes" maxlength="200" value="${esc(d0.notes??"")}" placeholder="e.g. Quote sent 2 Dec, GST extra"></label>
   <div class="pjprev" id="pjprev"></div>
-  <div class="acts">${pjPrice(p)?'<button type="button" class="btn d" data-act="pjDel">Remove price</button>':""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save price</button></div></form></div>`;
+  <div class="acts">${saved?'<button type="button" class="btn d" data-act="pjDel">Remove price</button>':""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save price</button></div></form></div>`;
   const f=document.getElementById("ed");
-  const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),cost:f.cost.value===""?"":n(f.cost.value),notes:f.notes.value.trim()});
-  const upd=()=>{const d=read();f.querySelectorAll("[data-g]").forEach(g=>g.hidden=g.dataset.g!==d.billing);
-    const s=pjSched(p,d),ms=Object.entries(s.months).sort();
-    document.getElementById("pjprev").innerHTML=s.total?`<strong>When the money comes in</strong>${ms.slice(0,14).map(([m,v])=>`<span><span>${fmtYM(m)}</span><b class="num">${money(v)}</b></span>`).join("")}${ms.length>14?`<span class="tag">…and ${ms.length-14} more months</span>`:""}<span class="pjtot"><span>${s.open?"Next 12 months":"Total"}${d.cur==="EUR"?` (at ₹${pjFx()}/€)`:""}</span><b class="num">${money(s.total)}</b></span>${n(d.cost)&&!s.open?`<span><span>After costs</span><b class="num">${money(s.total-n(d.cost))}</b></span>`:""}`:`<span class="tag">Enter an amount to see the payment plan.</span>`};
-  f.addEventListener("input",upd);f.addEventListener("change",upd);upd();
-  f.onsubmit=e=>{e.preventDefault();const d=read();
+  const chips=()=>{document.getElementById("pjChips").innerHTML=ppl.map(([pid,x])=>{const on=team.some(t=>t.pid===pid);return `<button type="button" class="pjchip${on?" on":""}" data-pjp="${esc(pid)}" aria-pressed="${on}">${on?"✓ ":""}${esc(x.name)}</button>`}).join("")||`<span class="tag">Add your team in the Team tab first.</span>`};
+  const rows=()=>{document.getElementById("pjTeam").innerHTML=team.length?`<div class="pjtm"><span class="tag">Person</span><span class="tag">Cost / hour (₹)</span><span class="tag">Hours</span><span class="tag r">Cost</span>${team.map((t,i)=>`<strong>${esc(t.name)}</strong><input data-tr="${i}" data-k="rate" type="number" min="0" inputmode="decimal" value="${esc(t.rate||"")}" placeholder="₹ per hour" aria-label="Cost per hour for ${esc(t.name)}"><input data-tr="${i}" data-k="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.hours)}" placeholder="0" aria-label="Hours for ${esc(t.name)}"><span class="num r" data-tc="${i}"></span>`).join("")}</div>`:`<p class="tag" style="margin:0">Tap the people working on this project.</p>`};
+  const calc=()=>{const hrs=team.reduce((a,t)=>a+n(t.hours),0),teamCost=team.reduce((a,t)=>a+n(t.hours)*n(t.rate),0),other=n(f.other.value),cost=teamCost+other,mg=Math.min(90,Math.max(0,n(f.margin.value)));
+    const price=cost?Math.round(cost/(1-mg/100)/100)*100:0;return{hrs,teamCost,other,cost,mg,price,rateH:hrs?Math.round(price/hrs):0}};
+  const toCur=v=>f.cur.value==="EUR"?Math.round(v/pjFx()):Math.round(v);
+  /* fill the billing fields from the suggested price, unless someone typed their own */
+  const autofill=c=>{if(manual||!c.price)return;const b=f.billing.value;
+    if(b==="fixed")f.amount.value=toCur(c.price);
+    else if(b==="hourly"){f.hours.value=c.hrs;f.rate.value=toCur(c.rateH)}
+    else{const k=pjMonths(p);f.monthly.value=toCur(k?c.price/k:c.price)}};
+  const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),notes:f.notes.value.trim()});
+  const upd=()=>{
+    const c=calc();autofill(c);const d={...read(),cost:c.cost};
+    team.forEach((t,i)=>{const el=f.querySelector(`[data-tc="${i}"]`);if(el)el.textContent=money(n(t.hours)*n(t.rate))});
+    f.querySelectorAll("[data-g]").forEach(g=>g.hidden=g.dataset.g!==d.billing);
+    const s=pjSched(p,d),sell=s.open?0:s.total,profit=sell-c.cost;
+    document.getElementById("pjSum").innerHTML=c.cost?`<div><span class="tag">Total hours</span><b class="num">${inr.format(c.hrs)} h</b></div><div><span class="tag">Our cost</span><b class="num">${money(c.cost)}</b></div><div><span class="tag">Suggested price</span><b class="num">${money(c.price)}</b></div><div><span class="tag">Hourly rate to charge</span><b class="num">${c.hrs?money(c.rateH)+"/h":"—"}</b>${f.cur.value==="EUR"&&c.hrs?`<span class="tag">€${inr.format(Math.round(c.rateH/pjFx()))}/h</span>`:""}</div>`:`<p class="tag" style="margin:0">Pick people and hours to work out the cost and price.</p>`;
+    document.getElementById("pjAuto").innerHTML=c.price?(manual?`You changed the price by hand. <button type="button" class="row-btn" data-act="pjAuto">Use the suggested price again</button>`:`Filled in from the suggested price${d.billing==="monthly"?(pjMonths(p)?`, spread over ${pjMonths(p)} months`:", as a monthly amount"):""}. Type over it to set your own.`):"";
+    const ms=Object.entries(s.months).sort();
+    document.getElementById("pjprev").innerHTML=s.total?`<strong>When the money comes in</strong>${ms.slice(0,14).map(([m,v])=>`<span><span>${fmtYM(m)}</span><b class="num">${money(v)}</b></span>`).join("")}${ms.length>14?`<span class="tag">…and ${ms.length-14} more months</span>`:""}<span class="pjtot"><span>${s.open?"Next 12 months":"Total"}${d.cur==="EUR"?` (at ₹${pjFx()}/€)`:""}</span><b class="num">${money(s.total)}</b></span>${c.cost&&!s.open?`<span><span>Profit after costs</span><b class="num" style="color:${profit<0?"var(--bad)":"inherit"}">${money(profit)}${sell?` · ${Math.round(profit/sell*100)}%`:""}</b></span>`:""}`:`<span class="tag">Enter an amount to see the payment plan.</span>`};
+  chips();rows();upd();
+  f.addEventListener("input",e=>{const t=e.target;
+    if(t.dataset.tr!=null){team[+t.dataset.tr][t.dataset.k]=t.value===""?"":n(t.value)}
+    else if(["amount","monthly","hours","rate"].includes(t.name))manual=true;
+    upd()});
+  f.addEventListener("change",e=>{if(e.target.name==="billing"||e.target.name==="cur"){if(e.target.name==="billing")manual=false}upd()});
+  f.onsubmit=e=>{e.preventDefault();const d=read(),c=calc();
     const main=d.billing==="monthly"?d.monthly:d.billing==="hourly"?(d.hours&&d.rate):d.amount;
-    if(!main){toast(d.billing==="hourly"?"Add the hours and the rate":"Add the amount");return}
-    put("projfin",p.id,{...d,project:p.name,updatedAt:new Date().toISOString()});sheet.innerHTML="";toast("Price saved for "+p.name)};
-  sheet.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;
+    if(!main){toast(d.billing==="hourly"?"Add the hours and the rate":"Add the price, or pick people and hours");return}
+    /* remember hourly costs on people (freelancers, or anyone whose cost was changed) */
+    team.forEach(t=>{const x=S.people[t.pid];if(!x)return;const auto=n(x.salary)?Math.round(n(x.salary)/PJ_HRS):0;if(n(t.rate)&&n(t.rate)!==pjCostH(x)&&n(t.rate)!==auto)put("people",t.pid,{...x,hourly:n(t.rate)})});
+    put("projfin",p.id,{...d,team:team.map(t=>({pid:t.pid,name:t.name,hours:n(t.hours),rate:n(t.rate)})),other:c.other,margin:c.mg,cost:c.cost||"",manual,project:p.name,updatedAt:new Date().toISOString()});
+    sheet.innerHTML="";toast("Price saved for "+p.name)};
+  sheet.onclick=e=>{
+    const pc=e.target.closest("[data-pjp]");
+    if(pc){const pid=pc.dataset.pjp,i=team.findIndex(t=>t.pid===pid);if(i>=0)team.splice(i,1);else{const x=S.people[pid];team.push({pid,name:x.name,hours:"",rate:pjCostH(x)})}chips();rows();upd();return}
+    const a=e.target.closest("[data-act]");if(!a)return;
+    if(a.dataset.act==="pjAuto"){manual=false;upd();return}
     if(a.dataset.act==="pjDel"){if(a.textContent!=="Remove for sure?"){a.textContent="Remove for sure?";return}put("projfin",p.id,null);sheet.innerHTML="";toast("Price removed");return}
     if(a.dataset.act==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 }
