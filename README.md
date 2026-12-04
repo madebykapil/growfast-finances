@@ -19,3 +19,8 @@ The **HR** tab lists new roles, salary / rate changes and event budgets (Christm
 Anyone who can open Finances (team members with Finances access, or emails in `fin_allowed`) can confirm or decline them;
 HR is notified in Growfast Teams either way. A banner on the Overview and a badge on the tab show how many are waiting,
 and new requests pop up live. Data: `public.hr_salaries` and `public.hr_openings` (repo `growfast-teams`, folder `supabase/migrations`).
+
+## Projects (from projects.growfast.agency)
+- The **Projects** tab lists every project added on https://projects.growfast.agency (read-only from `public.proj_projects`; finance users can read it through the `proj_select_fin` policy).
+- Set a price per project: fixed price (advance at start, rest at finish), monthly retainer, or hourly (hours × rate), in ₹ or €. Prices are saved in `public.fin_docs`, collection `projfin`, keyed by the project id, so only Finances users ever see them.
+- The tab shows expected income for the next 6 months against monthly running costs, and the Overview shows a banner when a new project still needs a price.

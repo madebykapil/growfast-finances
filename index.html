@@ -155,6 +155,17 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 .inved{display:grid;gap:20px}.inved .paperwrap{max-width:820px;margin:0 auto}
 .tab[data-tab=hr]{padding:0 12px}.tb{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:700}
 .hrban{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.pjstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:14px 0}
+.pjstats .card{padding:16px}.pjstats b{display:block;font-size:clamp(22px,3vw,28px);margin-top:4px}.pjstats .warnc b{color:var(--warn)}
+.pjrow{display:grid;grid-template-columns:72px minmax(0,1fr) 84px;gap:10px;align-items:center;padding:6px 0}
+.pjm{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}.pjv{text-align:right;font-weight:700;white-space:nowrap}
+.pjbar{position:relative;height:22px;background:var(--sunk);border-radius:7px}
+.pjbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:color-mix(in srgb,var(--acc) 70%,var(--sunk))}.pjbar i.ok{background:#3BAA7A}
+.pjbar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55;border-radius:2px}
+.pjst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sunk);white-space:nowrap}
+.pjst[data-s="In progress"]{background:color-mix(in srgb,#5B4BFF 18%,var(--card))}.pjst[data-s="Waiting on client"]{background:color-mix(in srgb,#F59E0B 22%,var(--card))}.pjst[data-s="Completed"]{background:color-mix(in srgb,#19B26B 20%,var(--card))}
+.pjprev{display:grid;gap:4px;background:var(--sunk);border-radius:12px;padding:12px 14px;font-size:14px}
+.pjprev>span{display:flex;justify-content:space-between;gap:10px}.pjprev .pjtot{border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-weight:700}
 .hrban strong{font-size:17px}.hrban p{margin:2px 0 0;color:var(--mut);font-size:14px}
 .hrq{display:grid;gap:10px}.hrq+.hrq{margin-top:14px}
 .hrq .kind{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--acc)}
@@ -178,6 +189,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
     <button class="tab" role="tab" data-tab="team">Team</button>
     <button class="tab" role="tab" data-tab="expenses">Expenses</button>
     <button class="tab" role="tab" data-tab="invoices">Invoices</button>
+    <button class="tab" role="tab" data-tab="projects">Projects<span class="tb" id="pjN" hidden></span></button>
     <button class="tab" role="tab" data-tab="hr">HR<span class="tb" id="hrN" hidden></span></button>
   </nav>
   <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
@@ -194,7 +206,7 @@ const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_i
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH={mode:"pin",msg:"",err:false,busy:false};let DIRMAP={};
 const isPinMail=e=>/@pin\.growfast\.agency$/i.test(e||"");const nameOf=e=>{const m=String(e||"").match(/^e-([0-9a-f-]{36})@pin/i);return m&&DIRMAP[m[1]]?DIRMAP[m[1]]:String(e||"").split("@")[0]};
-try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices","hr"].includes(t))S.tab=t}catch(e){}
+try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices","projects","hr"].includes(t))S.tab=t}catch(e){}
 const n=v=>+v||0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr=new Intl.NumberFormat("en-IN",{maximumFractionDigits:0});
@@ -216,7 +228,7 @@ async function put(col,id,data){
   const q=data===null?sb.from("fin_docs").delete().eq("collection",col).eq("id",id):sb.from("fin_docs").upsert({collection:col,id,data,updated_at:new Date().toISOString()});
   const {error}=await q;if(error)toast("Couldn't save: "+error.message);else{clearTimeout(put.t);put.t=setTimeout(loadLog,1200)}
 }
-const COLS=["people","expenses","actuals","bank","invoices","rules","clients","items"];
+const COLS=["people","expenses","actuals","bank","invoices","rules","clients","items","projfin"];
 async function loadAll(){
   const {data,error}=await sb.from("fin_docs").select("collection,id,data").limit(5000);
   if(error){app.innerHTML=`<div class="banner">Couldn't load: ${esc(error.message)}</div>`;return}
@@ -224,7 +236,7 @@ async function loadAll(){
   data.forEach(r=>{if(r.collection==="settings"){if(r.id==="main")S.settings=r.data}else if(S[r.collection])S[r.collection][r.id]=r.data});
   const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary,before").order("at",{ascending:false}).limit(25);
   S.log=lg.data||[];
-  S.mode="db";render();loadHR();
+  S.mode="db";render();loadHR();loadPJ();
 }
 
 /* ---------- HR requests (salaries and new roles waiting for Finance) ---------- */
@@ -786,6 +798,106 @@ function viewExpenses(){
   ${gone.length?`<details class="past"><summary>Stopped expenses (${gone.length})</summary><div class="scroll"><table>${head}<tbody>${gone.map(([id,e])=>row([id,{...e,notes:`Stopped ${fmtD(e.endedOn)}${e.endReason?" · "+e.endReason:""}`}])).join("")}</tbody></table></div></details>`:""}</section>`;
 }
 
+
+/* ---------- Projects (from projects.growfast.agency): price each one and plan income ---------- */
+const PJ={list:[],names:{},ready:false,chan:null,err:""};
+const PJ_URL="https://projects.growfast.agency";
+async function loadPJ(){
+  const[a,b]=await Promise.all([sb.from("proj_projects").select("id,name,client,owner_id,owner_ids,owner_name,start_date,due_date,status,ours,completed_at,created_at").order("start_date",{ascending:true}),sb.rpc("proj_names")]);
+  PJ.ready=true;
+  if(a.error){PJ.err=a.error.message}else{PJ.err="";PJ.list=a.data||[];PJ.names=Object.fromEntries(((b&&b.data)||[]).map(e=>[e.id,e.name]))}
+  if(!PJ.chan&&!a.error){PJ.chan=sb.channel("fin-proj").on("postgres_changes",{event:"*",schema:"public",table:"proj_projects"},()=>{clearTimeout(PJ.t);PJ.t=setTimeout(loadPJ,300)}).subscribe()}
+  if(S.tab==="projects"||S.tab==="overview")render();else pjBadge();
+}
+const pjFx=()=>n((S.settings.fx||{}).EUR)||105;
+const pjINR=(v,cur)=>cur==="EUR"?n(v)*pjFx():n(v);
+const pjYM=d=>d?String(d).slice(0,7):"";
+const pjNow=()=>today().slice(0,7);
+const pjPrice=p=>(S.projfin||{})[p.id]||null;
+const pjOpen=p=>p.status!=="Completed";
+const pjNeeds=()=>PJ.list.filter(p=>pjOpen(p)&&!pjPrice(p));
+function pjPeople(p){const ids=Array.isArray(p.owner_ids)&&p.owner_ids.length?p.owner_ids:p.owner_id?[p.owner_id]:[];return[...ids.map(i=>PJ.names[i]).filter(Boolean),...String(p.owner_name||"").split(",").map(x=>x.trim()).filter(Boolean)]}
+/* When the money comes in, month by month, in ₹.
+   Fixed: the advance in the start month, the rest in the finish month (or the month after the start if there's no finish date yet).
+   Monthly: the retainer every month from start to finish; with no finish date it runs 12 months ahead.
+   Hourly: hours x rate, spread evenly over the months the project runs. */
+function pjSched(p,d){
+  d=d||pjPrice(p);const out={months:{},total:0,open:false};if(!d)return out;
+  const s=pjYM(p.start_date)||pjYM(p.created_at)||pjNow(),e=pjYM(p.status==="Completed"&&p.completed_at?p.completed_at:p.due_date);
+  const add=(m,v)=>{if(!v)return;out.months[m]=(out.months[m]||0)+v;out.total+=v};
+  const span=(a,b)=>{const r=[];let m=a;for(let i=0;i<60&&m<=b;i++){r.push(m);m=addM(m,1)}return r.length?r:[a]};
+  if(d.billing==="monthly"){const end=e&&e>=s?e:(out.open=true,addM(pjNow()>s?pjNow():s,11));span(s,end).forEach(m=>add(m,pjINR(d.monthly,d.cur)))}
+  else if(d.billing==="hourly"){const ms=span(s,e&&e>=s?e:s),t=pjINR(n(d.hours)*n(d.rate),d.cur);ms.forEach(m=>add(m,t/ms.length))}
+  else{const A=pjINR(d.amount,d.cur),adv=Math.min(100,Math.max(0,d.advance===""||d.advance==null?50:n(d.advance)))/100;
+    if(e&&e===s)add(s,A);else{add(s,A*adv);add(e&&e>s?e:addM(s,1),A*(1-adv))}}
+  return out;
+}
+function pjBill(d){if(!d)return"";const c=d.cur==="EUR"?"€":"₹",f=v=>c+inr.format(Math.round(n(v)));
+  return d.billing==="monthly"?`${f(d.monthly)} a month`:d.billing==="hourly"?`${inr.format(n(d.hours))} h × ${f(d.rate)}`:`${f(d.amount)} fixed · ${d.advance===""||d.advance==null?50:n(d.advance)}% advance`}
+function pjBadge(){const b=document.getElementById("pjN");if(!b)return;const k=pjNeeds().length;b.hidden=!k;b.textContent=k}
+function pjBanner(){const k=pjNeeds();if(!k.length)return"";
+  return `<section class="card hrban"><div><strong>${plural(k.length,"new project")} ${k.length>1?"need":"needs"} a price</strong><p>${esc(k.slice(0,4).map(p=>p.name+(p.client?" · "+p.client:"")).join(", "))}</p></div><button class="btn p" data-pj="open">Set prices</button></section>`}
+function viewProjects(){
+  if(!PJ.ready)return `<p class="empty">Loading projects…</p>`;
+  if(PJ.err)return `<section class="card empty">Couldn't load projects: ${esc(PJ.err)}</section>`;
+  const now=pjNow(),months=[...Array(6)].map((_,i)=>addM(now,i)),per=Object.fromEntries(months.map(m=>[m,0])),who=Object.fromEntries(months.map(m=>[m,[]]));
+  const sch={};PJ.list.forEach(p=>{const s=pjSched(p);sch[p.id]=s;months.forEach(m=>{const v=s.months[m]||0;if(v){per[m]+=v;who[m].push([p.name,v])}})});
+  const n3=months.slice(0,3).reduce((a,m)=>a+per[m],0),n6=months.reduce((a,m)=>a+per[m],0);
+  const openVal=PJ.list.filter(p=>pjOpen(p)&&pjPrice(p)).reduce((a,p)=>a+Object.entries(sch[p.id].months).filter(([m])=>m>=now).reduce((x,[,v])=>x+v,0),0);
+  const costs=payroll()+monthlyExp(),hi=Math.max(costs,...months.map(m=>per[m]),1);
+  const need=pjNeeds(),priced=PJ.list.filter(p=>pjOpen(p)&&pjPrice(p)),done=PJ.list.filter(p=>!pjOpen(p));
+  const nextPay=p=>{const e=Object.entries(sch[p.id].months).filter(([m,v])=>m>=now&&v>0).sort()[0];return e?`${money(e[1],1)} <span class="tag">${MON_S(e[0])}</span>`:`<span class="tag">—</span>`};
+  const dates=p=>`${p.start_date?fmtD(p.start_date):"No start"} → ${p.due_date?fmtD(p.due_date):"open"}`;
+  const st=p=>`<span class="pjst" data-s="${esc(p.status)}">${esc(p.status)}</span>`;
+  const nm=p=>`<strong>${esc(p.name)}</strong>${p.client?`<br><span class="tag">${esc(p.client)}</span>`:""}${pjPeople(p).length?`<br><span class="tag">${esc(pjPeople(p).join(", "))}</span>`:""}`;
+  const marg=p=>{const d=pjPrice(p),t=sch[p.id].total;if(!d||!n(d.cost)||!t||sch[p.id].open)return"";const m=(t-n(d.cost))/t*100;return `<br><span class="tag" style="color:${m<20?"var(--bad)":"inherit"}">Margin ${Math.round(m)}%</span>`};
+  const head=`<thead><tr><th>Project</th><th>Status</th><th>Dates</th><th>Billing</th><th class="r">Value</th><th class="r">Next payment</th><th></th></tr></thead>`;
+  const row=p=>{const d=pjPrice(p),s=sch[p.id];return `<tr><td>${nm(p)}</td><td>${st(p)}</td><td><span class="tag">${dates(p)}</span></td><td>${d?esc(pjBill(d)):`<span class="tag">No price yet</span>`}</td><td class="r num">${d?money(s.total)+(s.open?`<br><span class="tag">next 12 months</span>`:""):"—"}${marg(p)}</td><td class="r num">${d?nextPay(p):"—"}</td><td class="r"><button class="${d?"row-btn":"btn p"}" data-pj="edit:${esc(p.id)}">${d?"Edit":"Set price"}</button></td></tr>`};
+  const bars=months.map(m=>{const v=per[m],w=v/hi*100,c=costs/hi*100,ok=v>=costs;return `<div class="pjrow" title="${esc(who[m].map(([a,b])=>a+": "+money(b)).join("\n")||"Nothing expected")}"><span class="pjm">${MON_S(m)}${m.slice(5)==="01"?" "+m.slice(0,4):""}</span><span class="pjbar"><i style="width:${w.toFixed(1)}%" class="${ok?"ok":""}"></i>${costs?`<b style="left:${c.toFixed(1)}%"></b>`:""}</span><span class="num pjv">${money(v,1)}</span></div>`}).join("");
+  return `<section class="head"><div><h2>Projects</h2><p>Every approved project from <a href="${PJ_URL}" target="_blank" rel="noopener">projects.growfast.agency</a> lands here. Set a price to see what it brings in, month by month. Prices are only visible in Finances.</p></div></section>
+  <section class="pjstats">
+    <div class="card"><span class="tag">Expected next 3 months</span><b class="num">${money(n3,1)}</b></div>
+    <div class="card"><span class="tag">Expected next 6 months</span><b class="num">${money(n6,1)}</b></div>
+    <div class="card"><span class="tag">Still to come from open projects</span><b class="num">${money(openVal,1)}</b></div>
+    <div class="card${need.length?" warnc":""}"><span class="tag">Need a price</span><b class="num">${need.length}</b></div>
+  </section>
+  <section class="card"><div class="head" style="margin-bottom:10px"><div><h3 style="margin:0">Project income by month</h3><p class="tag" style="margin:4px 0 0">From priced projects only.${costs?` The line marks your monthly running costs (${money(costs,1)}: team + expenses); a green bar covers them.`:""}</p></div></div>${bars}</section>
+  ${need.length?`<section class="card"><h3 style="margin:0 0 10px">Needs a price (${need.length})</h3><div class="scroll"><table>${head}<tbody>${need.map(row).join("")}</tbody></table></div></section>`:""}
+  <section class="card"><h3 style="margin:0 0 10px">Priced projects (${priced.length})</h3>${priced.length?`<div class="scroll"><table>${head}<tbody>${priced.map(row).join("")}</tbody></table></div>`:`<p class="empty">${PJ.list.length?"No open project has a price yet.":"No projects yet. Add them on projects.growfast.agency and they'll appear here."}</p>`}
+  ${done.length?`<details class="past"><summary>Completed projects (${done.length})</summary><div class="scroll"><table>${head}<tbody>${done.map(row).join("")}</tbody></table></div></details>`:""}</section>`;
+}
+function openPJ(id){
+  const p=PJ.list.find(x=>x.id===id);if(!p)return;const d0=pjPrice(p)||{billing:"fixed",cur:"INR",advance:50};
+  const opt=(v,l,cur)=>`<option value="${v}"${v===cur?" selected":""}>${l}</option>`;
+  sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed" aria-label="Project price"><h3>${esc(p.name)}</h3>
+  <p class="tag" style="margin:-6px 0 0">${esc([p.client,pjPeople(p).join(", "),`${p.start_date?fmtD(p.start_date):"No start date"} → ${p.due_date?fmtD(p.due_date):"no finish date"}`].filter(Boolean).join(" · "))}</p>
+  <div class="grid2"><label>How we charge<select name="billing">${opt("fixed","Fixed price, paid in parts",d0.billing)}${opt("monthly","Monthly retainer",d0.billing)}${opt("hourly","Hourly",d0.billing)}</select></label>
+  <label>Currency<select name="cur">${opt("INR","₹ Rupees",d0.cur)}${opt("EUR","€ Euros",d0.cur)}</select></label></div>
+  <div class="grid2" data-g="fixed"><label>Project price<input name="amount" type="number" min="0" inputmode="decimal" value="${esc(d0.amount??"")}"></label><label>Advance at start (%)<input name="advance" type="number" min="0" max="100" value="${esc(d0.advance??50)}"></label></div>
+  <div class="grid2" data-g="monthly"><label>Amount per month<input name="monthly" type="number" min="0" inputmode="decimal" value="${esc(d0.monthly??"")}"></label></div>
+  <div class="grid2" data-g="hourly"><label>Estimated hours<input name="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(d0.hours??"")}"></label><label>Rate per hour<input name="rate" type="number" min="0" inputmode="decimal" value="${esc(d0.rate??"")}"></label></div>
+  <label>What it costs us (₹, optional)<input name="cost" type="number" min="0" inputmode="decimal" placeholder="Freelancers, tools, ads spend" value="${esc(d0.cost??"")}"></label>
+  <label>Notes<input name="notes" maxlength="200" value="${esc(d0.notes??"")}" placeholder="e.g. Quote sent 2 Dec, GST extra"></label>
+  <div class="pjprev" id="pjprev"></div>
+  <div class="acts">${pjPrice(p)?'<button type="button" class="btn d" data-act="pjDel">Remove price</button>':""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save price</button></div></form></div>`;
+  const f=document.getElementById("ed");
+  const read=()=>({billing:f.billing.value,cur:f.cur.value,amount:f.amount.value===""?"":n(f.amount.value),advance:f.advance.value===""?50:n(f.advance.value),monthly:f.monthly.value===""?"":n(f.monthly.value),hours:f.hours.value===""?"":n(f.hours.value),rate:f.rate.value===""?"":n(f.rate.value),cost:f.cost.value===""?"":n(f.cost.value),notes:f.notes.value.trim()});
+  const upd=()=>{const d=read();f.querySelectorAll("[data-g]").forEach(g=>g.hidden=g.dataset.g!==d.billing);
+    const s=pjSched(p,d),ms=Object.entries(s.months).sort();
+    document.getElementById("pjprev").innerHTML=s.total?`<strong>When the money comes in</strong>${ms.slice(0,14).map(([m,v])=>`<span><span>${fmtYM(m)}</span><b class="num">${money(v)}</b></span>`).join("")}${ms.length>14?`<span class="tag">…and ${ms.length-14} more months</span>`:""}<span class="pjtot"><span>${s.open?"Next 12 months":"Total"}${d.cur==="EUR"?` (at ₹${pjFx()}/€)`:""}</span><b class="num">${money(s.total)}</b></span>${n(d.cost)&&!s.open?`<span><span>After costs</span><b class="num">${money(s.total-n(d.cost))}</b></span>`:""}`:`<span class="tag">Enter an amount to see the payment plan.</span>`};
+  f.addEventListener("input",upd);f.addEventListener("change",upd);upd();
+  f.onsubmit=e=>{e.preventDefault();const d=read();
+    const main=d.billing==="monthly"?d.monthly:d.billing==="hourly"?(d.hours&&d.rate):d.amount;
+    if(!main){toast(d.billing==="hourly"?"Add the hours and the rate":"Add the amount");return}
+    put("projfin",p.id,{...d,project:p.name,updatedAt:new Date().toISOString()});sheet.innerHTML="";toast("Price saved for "+p.name)};
+  sheet.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;
+    if(a.dataset.act==="pjDel"){if(a.textContent!=="Remove for sure?"){a.textContent="Remove for sure?";return}put("projfin",p.id,null);sheet.innerHTML="";toast("Price removed");return}
+    if(a.dataset.act==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pj]");if(!b)return;const v=b.dataset.pj;
+  if(v==="open"){S.tab="projects";try{localStorage.setItem("ledger-tab","projects")}catch(_){}render();window.scrollTo(0,0);return}
+  if(v.startsWith("edit:"))openPJ(v.slice(5))});
+
 /* ---------- editor ---------- */
 const sheet=document.getElementById("sheet");
 function openSheet(kind,id){
@@ -847,7 +959,8 @@ function render(){
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
   const hn=hrPend().sal.length+hrPend().opn.length+hrPend().evt.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
-  app.innerHTML=(S.tab==="overview"?hrBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,hr:viewHR}[S.tab])();
+  pjBadge();
+  app.innerHTML=(S.tab==="overview"?hrBanner()+pjBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,projects:viewProjects,hr:viewHR}[S.tab])();
   if(S.tab==="overview")drawProj();
   if(S.tab==="invoices"&&S.invEdit){fitPaper();document.fonts&&document.fonts.ready.then(fitPaper)}
 }
