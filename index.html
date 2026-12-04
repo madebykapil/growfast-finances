@@ -108,7 +108,7 @@ tr.flag td{background:var(--warnbg)}td select{min-height:36px;font-size:14px;pad
 .mbars{display:grid;gap:12px}.mrow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 145px;gap:10px;align-items:center}
 .mtrack{height:12px;background:var(--sunk);border-radius:4px;overflow:hidden}.mfill{height:100%;border-radius:0 4px 4px 0}
 .mrow .v{text-align:right;font-variant-numeric:tabular-nums}.mrow .v small{display:block;font-size:12px;color:var(--mut)}
-.srch{position:relative;flex:1 1 180px;max-width:250px}.srch input{min-height:40px;border-radius:999px;padding:0 14px 0 36px;font-size:15px;background:var(--card)}
+.srch{position:relative;flex:1 1 150px;max-width:250px}.srch input{min-height:40px;border-radius:999px;padding:0 14px 0 36px;font-size:15px;background:var(--card)}
 .srch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut);pointer-events:none}
 .sres{position:absolute;top:calc(100% + 6px);right:0;width:min(560px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:15;padding:8px}
 .sres h4{margin:10px 8px 4px;font:600 12px var(--f-b);color:var(--mut)}.sres button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer}
@@ -153,6 +153,18 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 .acm{position:relative}.acm summary{list-style:none;display:flex;align-items:center;min-height:40px;cursor:pointer}.acm summary::-webkit-details-marker{display:none}
 .acm>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.15);padding:6px;display:grid;min-width:180px;z-index:16}.acm>div button{text-align:left;padding:0 10px;min-height:40px;border-radius:8px}.acm>div button:hover{background:var(--sunk)}
 .inved{display:grid;gap:20px}.inved .paperwrap{max-width:820px;margin:0 auto}
+.tab[data-tab=hr]{padding:0 12px}.tb{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:700}
+.hrban{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.hrban strong{font-size:17px}.hrban p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.hrq{display:grid;gap:10px}.hrq+.hrq{margin-top:14px}
+.hrq .kind{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--acc)}
+.hrq h3{margin:0;font-size:22px}.hrq .amt{font:400 26px/1.1 "Young Serif",Georgia,serif}
+.hrq .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mut)}
+.hrq .why{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px}
+.hrq .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hrq .acts input{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:var(--bg);color:var(--ink);font:inherit}
+.hrq details{font-size:14px}.hrq summary{cursor:pointer;color:var(--acc);font-weight:600}
+.up{color:var(--good);font-weight:700}.dn{color:var(--bad);font-weight:700}
+.hrhist{display:grid;gap:0}.hrhist div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.hrhist div:first-child{border-top:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:30}
 @media(max-width:600px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tab{flex:none;padding:0 12px}.sticky td:first-child{min-width:130px}table{font-size:14px}.chart{gap:4px;height:220px}.col .pl{display:none}.xl{gap:4px;font-size:12px}th,td{padding:8px}}
 </style>
@@ -166,6 +178,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
     <button class="tab" role="tab" data-tab="team">Team</button>
     <button class="tab" role="tab" data-tab="expenses">Expenses</button>
     <button class="tab" role="tab" data-tab="invoices">Invoices</button>
+    <button class="tab" role="tab" data-tab="hr">HR<span class="tb" id="hrN" hidden></span></button>
   </nav>
   <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
   <details class="acm" id="acct" hidden><summary class="row-btn" aria-label="Account">Account ▾</summary><div><a class="row-btn" id="adm" href="https://admin.growfast.agency" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none;padding:0 10px;min-height:40px">Manage access ↗</a><button class="row-btn" id="pw">Change password</button><button class="row-btn" id="out">Sign out</button></div></details>
@@ -175,12 +188,13 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
+const HR={sal:[],opn:[],team:{},ready:false,chan:null,known:null};
 const S={tab:"overview",people:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},clients:{},items:{},invEdit:null,up:null,log:[]};
 const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_imEag_78uDzZEoowJJqjTw_A9uEbCe-";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH={mode:"pin",msg:"",err:false,busy:false};let DIRMAP={};
 const isPinMail=e=>/@pin\.growfast\.agency$/i.test(e||"");const nameOf=e=>{const m=String(e||"").match(/^e-([0-9a-f-]{36})@pin/i);return m&&DIRMAP[m[1]]?DIRMAP[m[1]]:String(e||"").split("@")[0]};
-try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices"].includes(t))S.tab=t}catch(e){}
+try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices","hr"].includes(t))S.tab=t}catch(e){}
 const n=v=>+v||0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr=new Intl.NumberFormat("en-IN",{maximumFractionDigits:0});
@@ -210,8 +224,59 @@ async function loadAll(){
   data.forEach(r=>{if(r.collection==="settings"){if(r.id==="main")S.settings=r.data}else if(S[r.collection])S[r.collection][r.id]=r.data});
   const lg=await sb.from("fin_activity").select("at,email,action,collection,doc_id,summary,before").order("at",{ascending:false}).limit(25);
   S.log=lg.data||[];
-  S.mode="db";render();
+  S.mode="db";render();loadHR();
 }
+
+/* ---------- HR requests (salaries and new roles waiting for Finance) ---------- */
+async function loadHR(){
+  const[a,b,c]=await Promise.all([sb.from("hr_salaries").select("*").order("proposed_at",{ascending:false}).limit(300),sb.from("hr_openings").select("*").order("requested_at",{ascending:false}).limit(100),sb.rpc("hr_team")]);
+  if(a.error||b.error)return;
+  HR.sal=a.data||[];HR.opn=b.data||[];HR.team=Object.fromEntries((c.data||[]).map(e=>[e.id,e.name]));HR.ready=true;
+  const ids=new Set([...HR.sal,...HR.opn].filter(x=>x.status==="pending").map(x=>x.id));
+  if(HR.known){const fresh=[...ids].filter(i=>!HR.known.has(i));if(fresh.length){const o=HR.opn.find(x=>x.id===fresh[0]),sv=HR.sal.find(x=>x.id===fresh[0]);toast(o?"HR requested a new role: "+o.title:"HR proposed pay for "+hrName(sv))}}
+  HR.known=ids;
+  if(!HR.chan){HR.chan=sb.channel("fin-hr").on("postgres_changes",{event:"*",schema:"public",table:"hr_salaries"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_openings"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).subscribe()}
+  render();
+}
+const hrPend=()=>({sal:HR.sal.filter(x=>x.status==="pending"),opn:HR.opn.filter(x=>x.status==="pending")});
+const hrName=s=>s?(s.employee_id?(HR.team[s.employee_id]||"Team member"):(s.target_name||"Freelancer")):"";
+const hrWho=id=>HR.team[id]||"HR";
+const hrAmt=(v,c)=>(c==="INR"?"₹":c+" ")+inr.format(Math.round(n(v)));
+const hrD=t=>t?new Date(String(t).length===10?t+"T00:00":t).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
+function hrBanner(){const p=hrPend(),k=p.sal.length+p.opn.length;if(!k)return"";
+  const parts=[];if(p.opn.length)parts.push(plural(p.opn.length,"new role"));if(p.sal.length)parts.push(plural(p.sal.length,"pay change"));
+  return `<section class="card hrban"><div><strong>HR is waiting for you: ${parts.join(" and ")}</strong><p>${esc([...p.opn.map(o=>o.title),...p.sal.map(hrName)].slice(0,4).join(", "))}</p></div><button class="btn p" data-hr="open">Review</button></section>`}
+function curPay(s){const key=s.employee_id||("c:"+s.contractor_id);return HR.sal.filter(x=>x.status==="confirmed"&&(s.employee_id?x.employee_id===s.employee_id:x.contractor_id===s.contractor_id)&&x.effective_from<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]}
+function viewHR(){
+  if(!HR.ready)return `<p class="empty">Loading HR requests…</p>`;
+  const p=hrPend();
+  const opn=o=>`<section class="card hrq"><span class="kind">NEW ROLE</span><h3>${esc(o.title)}</h3>
+    <div class="meta"><span>${esc(o.dept||"No department")}</span><span>${esc(o.kind)} · ${esc(o.mode)}</span><span>${o.headcount>1?o.headcount+" people":"1 person"}</span>${o.start_by?`<span>Start by ${hrD(o.start_by)}</span>`:""}</div>
+    <div class="amt num">${o.budget_min!=null||o.budget_max!=null?[o.budget_min,o.budget_max].filter(v=>v!=null).map(v=>hrAmt(v,o.currency)).join(" – "):"No budget given"} <span class="tag">${esc(o.cycle.toLowerCase())}${o.headcount>1?" each":""}</span></div>
+    ${o.why?`<div class="why"><strong>Why:</strong> ${esc(o.why)}</div>`:""}${o.description?`<details><summary>Job description</summary><p style="white-space:pre-wrap">${esc(o.description)}</p></details>`:""}
+    <p class="tag" style="margin:0">Requested by ${esc(hrWho(o.requested_by))} · ${hrD(o.requested_at)}</p>
+    <div class="acts"><input id="hn-${esc(o.id)}" placeholder="Note for HR (needed if you decline)" aria-label="Note for HR"><button class="btn p" data-hr="opn:${esc(o.id)}:1">Confirm role</button><button class="btn d" data-hr="opn:${esc(o.id)}:0">Decline</button></div></section>`;
+  const sal=s=>{const c=curPay(s),d=c&&c.cycle===s.cycle&&n(c.amount)?Math.round((s.amount-c.amount)/c.amount*100):null;
+    return `<section class="card hrq"><span class="kind">${s.employee_id?"SALARY":"FREELANCER / VENDOR RATE"}</span><h3>${esc(hrName(s))}</h3>
+    <div class="amt num">${hrAmt(s.amount,s.currency)} <span class="tag">${esc(s.cycle.toLowerCase())} · from ${hrD(s.effective_from)}</span></div>
+    <div class="meta">${c?`<span>Now ${hrAmt(c.amount,c.currency)} ${esc(c.cycle.toLowerCase())}</span>${d!=null?`<span class="${d>=0?"up":"dn"}">${d>=0?"+":""}${d}%</span>`:""}`:"<span>First pay for this person</span>"}${s.cycle==="Monthly"&&(!c||c.cycle==="Monthly")?`<span>${c?(s.amount-c.amount>=0?"+":"−")+hrAmt(Math.abs(s.amount-c.amount),s.currency)+" a month":hrAmt(s.amount*12,s.currency)+" a year"}</span>`:""}</div>
+    <div class="why"><strong>Reason:</strong> ${esc(s.reason||"Not given")}</div>
+    <p class="tag" style="margin:0">Proposed by ${esc(hrWho(s.proposed_by))} · ${hrD(s.proposed_at)}</p>
+    <div class="acts"><input id="hn-${esc(s.id)}" placeholder="Note for HR (needed if you decline)" aria-label="Note for HR"><button class="btn p" data-hr="sal:${esc(s.id)}:1">Confirm pay</button><button class="btn d" data-hr="sal:${esc(s.id)}:0">Decline</button></div></section>`};
+  const done=[...HR.opn.filter(x=>x.status!=="pending").map(o=>({t:o.decided_at||o.requested_at,l:"Role · "+o.title,st:o.status,by:o.decided_label||hrWho(o.decided_by),note:o.decision_note})),...HR.sal.filter(x=>x.status!=="pending").map(s=>({t:s.decided_at||s.proposed_at,l:hrName(s)+" · "+hrAmt(s.amount,s.currency)+" "+s.cycle.toLowerCase(),st:s.status,by:s.decided_label||hrWho(s.decided_by),note:s.decision_note}))].sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,20);
+  const lab={approved:"Confirmed",confirmed:"Confirmed",rejected:"Declined",filled:"Confirmed · filled",closed:"Confirmed · closed"};
+  return `<div class="head" style="margin-bottom:16px"><div><h2 style="margin:0">HR requests</h2><p class="tag" style="font-size:14px;margin:4px 0 0">New roles and pay changes from Growfast HR. Nothing goes ahead until you confirm it; HR is notified either way.</p></div><a class="btn" href="https://hr.growfast.agency" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--acc)">Open HR ↗</a></div>
+  ${p.opn.length+p.sal.length?p.opn.map(opn).join("")+p.sal.map(sal).join(""):`<section class="card empty" style="text-align:center">Nothing waiting. New requests from HR appear here straight away.</section>`}
+  <section class="card" style="margin-top:18px"><h3 style="margin:0 0 8px">Decided</h3>${done.length?`<div class="hrhist">${done.map(x=>`<div><span>${esc(x.l)}${x.note?` <span class="tag">· ${esc(x.note)}</span>`:""}</span><span class="nowrap"><strong class="${x.st==="rejected"?"dn":"up"}">${lab[x.st]||x.st}</strong> <span class="tag">${esc(x.by)} · ${hrD(x.t)}</span></span></div>`).join("")}</div>`:`<p class="tag">No decisions yet.</p>`}</section>`;
+}
+async function hrDecide(kind,id,ok,btn){const note=(document.getElementById("hn-"+id)?.value||"").trim();
+  if(!ok&&!note){toast("Add a short note so HR knows why");document.getElementById("hn-"+id)?.focus();return}
+  btn.disabled=true;const{error}=await sb.rpc(kind==="sal"?"hr_decide_salary":"hr_decide_opening",{p_id:id,p_confirm:ok,p_note:note});
+  if(error){btn.disabled=false;toast("Couldn't save: "+error.message);return}
+  toast(ok?"Confirmed — HR has been told":"Declined — HR has been told");loadHR()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-hr]");if(!b)return;const v=b.dataset.hr;
+  if(v==="open"){S.tab="hr";try{localStorage.setItem("ledger-tab","hr")}catch(_){}render();window.scrollTo(0,0);return}
+  const[k,id,ok]=v.split(":");hrDecide(k,id,ok==="1",b)});
 
 /* ---------- overview ---------- */
 const plural=(k,w)=>k+" "+w+(k===1?"":"s");
@@ -773,7 +838,8 @@ function render(){
   const signed=S.mode==="db";document.body.classList.toggle("anon",!signed);document.getElementById("acct").hidden=!signed;
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
-  app.innerHTML=({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices}[S.tab])();
+  const hn=hrPend().sal.length+hrPend().opn.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
+  app.innerHTML=(S.tab==="overview"?hrBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,hr:viewHR}[S.tab])();
   if(S.tab==="overview")drawProj();
   if(S.tab==="invoices"&&S.invEdit){fitPaper();document.fonts&&document.fonts.ready.then(fitPaper)}
 }
