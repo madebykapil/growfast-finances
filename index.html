@@ -155,6 +155,7 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 .inved{display:grid;gap:20px}.inved .paperwrap{max-width:820px;margin:0 auto}
 .tab[data-tab=hr]{padding:0 12px}.tb{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:700}
 .hrban{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.pjcl{margin:12px 0 0}.pjcl .chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .pjstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
 @media(max-width:900px){.pjstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pjstats .card{padding:14px}}
 .pjstats .card{padding:16px}.pjstats b{display:block;font-size:clamp(22px,3vw,28px);margin-top:4px}.pjstats .warnc b{color:var(--warn)}
@@ -761,7 +762,7 @@ function viewInvoices(){
     <p class="tag" style="margin:0 0 8px">Projects and repeat work you bill. <b>Monthly</b> items are added to every new invoice automatically.</p>
     ${I.length?`<div class="scroll"><table><thead><tr><th>Work</th><th>Type</th><th class="r">Rate</th><th></th></tr></thead><tbody>${I.sort((a,b)=>String(a[1].type).localeCompare(b[1].type)||String(a[1].name).localeCompare(b[1].name)).map(([id,x])=>`<tr><td><strong>${esc(x.name)}</strong><br><span class="tag">${esc((S.clients[x.client]||{}).name||"Any client")} · HSN ${esc(x.hsn||"")}</span></td><td>${esc(x.type)}</td><td class="r num">${EU(x.rate)}${x.type==="Hourly"?"/h":""}</td><td class="r"><button class="row-btn" data-act="itemEdit" data-id="${esc(id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Nothing saved yet.</p>`}</section>
   <section class="card"><div class="head" style="margin-bottom:8px"><h3>Clients</h3><button class="row-btn" data-act="clientEdit">+ Add</button></div>
-    ${C.length?C.map(([id,c])=>`<div class="ac info" style="margin-bottom:8px"><span class="d"></span><div><strong>${esc(c.name)}</strong><p>${(c.address||[]).map(esc).join(", ")}</p><p>${esc(c.currency||"EUR")} · ${esc(c.terms||"Due on receipt")}${c.rate?` · default €${eu(c.rate)}/h`:""}</p></div><button class="row-btn" data-act="clientEdit" data-id="${esc(id)}">Edit</button></div>`).join(""):`<p class="empty">No clients yet.</p>`}
+    ${C.length?C.map(([id,c])=>`<div class="ac info" style="margin-bottom:8px"><span class="d"></span><div><strong>${esc(c.name)}</strong><p>${(c.address||[]).map(esc).join(", ")}</p><p>${esc(c.currency||"EUR")} · ${esc(c.terms||"Due on receipt")}${c.rate?` · default €${eu(c.rate)}/h`:""}</p><p>${c.sales_client_id?`🔗 Sales: <b>${esc(salesName(c.sales_client_id)||"linked")}</b> · ${plural(PJ.list.filter(p=>p.sales_client_id===c.sales_client_id&&p.status!=="Completed").length,"open project")}`:`<span style="color:var(--warn)">Not linked to Sales yet</span>`}</p></div><button class="row-btn" data-act="clientEdit" data-id="${esc(id)}">Edit</button></div>`).join(""):`<p class="empty">No clients yet.</p>`}
     <button class="row-btn" data-act="coEdit" style="margin-top:4px">Edit your company &amp; bank details</button></section></div>`;
   return h;
 }
@@ -775,6 +776,20 @@ function newDraft(planM){
 function draftFrom(id){const v=S.invoices[id];const cid=Object.entries(S.clients||{}).find(([,c])=>v.client&&c.name===v.client.name)?.[0]||Object.keys(S.clients||{})[0]||"";
   return{...JSON.parse(JSON.stringify(v)),_id:id,clientId:cid,lines:v.lines&&v.lines.length?JSON.parse(JSON.stringify(v.lines)):[{d:"Services",hsn:"998313",q:1,r:n(v.eur)}],status:invStatus(v)}}
 function dueFrom(date,terms){const m=String(terms).match(/(\d+)/);if(!m||!date)return date;const d=new Date(date+"T00:00");d.setDate(d.getDate()+ +m[1]);return isoD(d)}
+
+/* projects of this invoice's client (linked through Sales), ready to add as invoice lines */
+function invProjects(D,c){const cid=c&&c.sales_client_id;if(!cid)return[];return PJ.list.filter(p=>p.sales_client_id===cid&&(p.status!=="Completed"||pjYM(p.completed_at)>=pjYM(D.date||D.month)||pjYM(p.completed_at)>=D.month))}
+function invProjLine(p,c){const d=pjPrice(p),fx=n((S.settings.fx||{}).EUR)||105,eur=v=>d&&d.cur==="INR"?Math.round(n(v)/fx*100)/100:n(v);
+  if(!d)return{d:p.name,hsn:"998313",q:"",r:n(c.rate)||28};
+  if(d.billing==="hourly")return{d:p.name,hsn:"998313",q:n(d.hours)||"",r:eur(d.rate)};
+  if(d.billing==="monthly")return{d:p.name+" (monthly)",hsn:"998313",q:1,r:eur(d.monthly)};
+  if(n(d.fhours)&&n(d.frate))return{d:p.name,hsn:"998313",q:n(d.fhours),r:eur(d.frate)};
+  return{d:p.name,hsn:"998313",q:1,r:eur(d.amount)}}
+function invProjChips(D,c){
+  if(!c||!c.name)return"";
+  if(!c.sales_client_id)return `<p class="tag" style="margin:8px 0 0">Link this client to Sales (Invoices › Clients › Edit) to add its projects here.</p>`;
+  const L=invProjects(D,c),used=new Set(D.lines.map(l=>l.d));
+  return `<div style="margin-top:10px"><strong style="font-size:14px">Add a project for ${esc(salesName(c.sales_client_id)||c.name)}</strong><div class="chips" style="margin-top:6px">${L.length?L.map(p=>{const l=invProjLine(p,c);return `<button class="chip" data-act="invAddProj" data-id="${esc(p.id)}"${used.has(l.d)?' style="opacity:.55"':""}>+ ${esc(p.name)}${l.r?` · ${l.q===""?"hours × ":l.q!==1?eu(l.q)+" h × ":""}€${eu(l.r)}${l.q===""?"/h":""}`:" · no price yet"}</button>`}).join(""):`<span class="tag">No open projects for this client on projects.growfast.agency.</span>`}</div></div>`}
 function viewInvEditor(){
   const D=S.invEdit,c=(S.clients||{})[D.clientId]||{},tot=invTotal(D),items=Object.entries(S.items||{}).filter(([,x])=>isLive(x)&&(!x.client||x.client===D.clientId));
   const used=new Set(D.lines.map(l=>l.d));
@@ -786,6 +801,7 @@ function viewInvEditor(){
     <label>Invoice date<input type="date" data-iv="date" value="${esc(D.date)}"></label><label>Period (month)<input type="month" data-iv="month" value="${esc(D.month)}"></label>
     <label>Terms<select data-iv="terms">${["Due on receipt","Net 7","Net 15","Net 30"].map(t=>`<option${t===D.terms?" selected":""}>${t}</option>`).join("")}</select></label><label>Due date<input type="date" data-iv="due" value="${esc(D.due)}"></label></div>
     <div><strong style="font-size:14px">Add saved work</strong><div class="chips" style="margin-top:6px">${items.map(([id,x])=>`<button class="chip" data-act="invAddItem" data-id="${esc(id)}"${used.has(x.name)?' style="opacity:.55"':""}>+ ${esc(x.name)} · ${x.type==="Hourly"?"€"+eu(x.rate)+"/h":EU(x.rate)}</button>`).join("")}<button class="chip" data-act="invAddLine">+ Blank line</button><button class="chip" data-act="invCopyLast">Copy last invoice's lines</button></div></div>
+    ${invProjChips(D,c)}
     <div class="scroll"><table class="lines"><thead><tr><th>Item and description</th><th>HSN/SAC</th><th class="r">Qty / hours</th><th class="r">Rate €</th><th class="r">Amount</th><th></th></tr></thead><tbody>
     ${D.lines.map((l,i)=>`<tr><td><input data-li="${i}" data-k="d" value="${esc(l.d)}" aria-label="Description"></td><td><input data-li="${i}" data-k="hsn" value="${esc(l.hsn)}" style="width:90px" aria-label="HSN/SAC"></td><td><input data-li="${i}" data-k="q" type="number" step="0.25" value="${esc(l.q)}" style="width:84px;text-align:right" aria-label="Quantity"></td><td><input data-li="${i}" data-k="r" type="number" step="0.01" value="${esc(l.r)}" style="width:96px;text-align:right" aria-label="Rate"></td><td class="r num" data-amt="${i}">${eu(n(l.q)*n(l.r))}</td><td><button class="pe-x" data-act="invDelLine" data-i="${i}" aria-label="Remove line">×</button></td></tr>`).join("")}
     </tbody></table></div>
@@ -832,15 +848,27 @@ function openItem(id){
   f.onsubmit=e=>{e.preventDefault();put("items",id||"i-"+Date.now().toString(36),{...x,name:f.name.value.trim(),client:f.client.value,type:f.type.value,rate:n(f.rate.value),hsn:f.hsn.value.trim(),qty:1,status:x.status||"active"});sheet.innerHTML="";toast("Saved")};
   sheet.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;if(a.dataset.act==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML="";if(a.dataset.act==="itemStop"){put("items",id,{...x,status:isLive(x)?"ended":"active"});sheet.innerHTML="";toast(isLive(x)?"Archived":"Restored")}};
 }
-function openClient(id){
+/* Finances clients carry their billing details; each is linked to the shared client list in Growfast Sales */
+const salesName=id=>((PJ.dir||[]).find(c=>c.id===id)||{}).label||"";
+async function openClient(id){
   const x=id?S.clients[id]:{currency:"EUR",terms:"Due on receipt",rate:28,address:[]};
+  if(!PJ.dir.length){const r=await sb.rpc("client_directory");if(!r.error)PJ.dir=r.data||[]}
+  const linkOpts=v=>`<option value="__new"${!v?" selected":""}>＋ Add to Sales as a new client</option><option value="__none"${v==="__none"?" selected":""}>Don't link</option>${PJ.dir.map(c=>`<option value="${esc(c.id)}"${c.id===v?" selected":""}>${esc(c.label)}${c.contact_name&&c.contact_name!==c.label?" · "+esc(c.contact_name):""}</option>`).join("")}`;
   sheet.innerHTML=`<div class="sheet" data-act="close"><form id="ed"><h3>${id?"Edit":"Add"} client</h3>
-  <label>Name<input name="name" value="${esc(x.name||"")}" required></label>
+  <label>Client in Growfast Sales<select name="sales">${linkOpts(x.sales_client_id||(id?"__none":""))}</select></label>
+  <p class="tag" style="margin:-4px 0 0">One client list for every app: projects, sales and invoices for this client stay connected.</p>
+  <label>Name on invoices<input name="name" value="${esc(x.name||"")}" required placeholder="Legal name, e.g. We Make IT B.V."></label>
   <label>Address (one line each)<textarea name="address" rows="4" style="font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">${esc((x.address||[]).join("\n"))}</textarea></label>
   <div class="grid2"><label>Default hourly rate (€)<input name="rate" type="number" step="0.01" value="${esc(x.rate??"")}"></label><label>Terms<select name="terms">${["Due on receipt","Net 7","Net 15","Net 30"].map(t=>`<option${t===x.terms?" selected":""}>${t}</option>`).join("")}</select></label></div>
   <div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn p">Save</button></div></form></div>`;
-  const f=document.getElementById("ed");f.name.focus();
-  f.onsubmit=e=>{e.preventDefault();put("clients",id||"c-"+Date.now().toString(36),{...x,name:f.name.value.trim(),address:f.address.value.split("\n").map(s=>s.trim()).filter(Boolean),rate:n(f.rate.value),terms:f.terms.value,currency:"EUR"});sheet.innerHTML="";toast("Saved")};
+  const f=document.getElementById("ed");
+  f.sales.onchange=()=>{const v=f.sales.value;if(v&&!v.startsWith("__")&&!f.name.value.trim())f.name.value=salesName(v)};
+  (id?f.name:f.sales).focus();
+  f.onsubmit=async e=>{e.preventDefault();const name=f.name.value.trim();if(!name)return;
+    let link=f.sales.value;
+    if(link==="__new"){const r=await sb.rpc("client_add",{p_name:name});if(r.error){toast("Couldn't add to Sales: "+r.error.message);return}link=r.data;const d=await sb.rpc("client_directory");if(!d.error)PJ.dir=d.data||[]}
+    if(link==="__none")link="";
+    put("clients",id||"c-"+Date.now().toString(36),{...x,name,address:f.address.value.split("\n").map(s=>s.trim()).filter(Boolean),rate:n(f.rate.value),terms:f.terms.value,currency:"EUR",sales_client_id:link||""});sheet.innerHTML="";toast(link?"Saved and linked to Sales":"Saved")};
   sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 }
 function openCompany(){
@@ -868,6 +896,7 @@ function invClick(k,a){
   else if(k==="invOpen"){S.invEdit=draftFrom(a.dataset.id);render();window.scrollTo(0,0)}
   else if(k==="invBack"){S.invEdit=null;render()}
   else if(k==="invAddItem"){const x=S.items[a.dataset.id];D.lines=D.lines.filter(l=>l.d||n(l.r)!==n(((S.clients||{})[D.clientId]||{}).rate||28)||n(l.q)!==1);D.lines.push({d:x.name,hsn:x.hsn||"",q:x.type==="Hourly"?"":1,r:n(x.rate)});render();const ins=document.querySelectorAll('[data-k="q"]');(x.type==="Hourly"?ins[ins.length-1]:null)?.focus()}
+  else if(k==="invAddProj"){const p=PJ.list.find(x=>x.id===a.dataset.id);if(!p)return;const c=(S.clients||{})[D.clientId]||{};D.lines=D.lines.filter(l=>l.d||n(l.q)!==1||n(l.r)!==n(c.rate||28));const l=invProjLine(p,c);D.lines.push(l);render();if(!l.q){const ins=document.querySelectorAll('[data-k="q"]');ins[ins.length-1]?.focus()}}
   else if(k==="invAddLine"){D.lines.push({d:"",hsn:"998313",q:1,r:n(((S.clients||{})[D.clientId]||{}).rate)||28});render();const ins=document.querySelectorAll('[data-k="d"]');ins[ins.length-1]?.focus()}
   else if(k==="invDelLine"){D.lines.splice(+a.dataset.i,1);render()}
   else if(k==="invCopyLast"){const prev=Object.values(S.invoices).filter(v=>v.lines&&v.lines.length&&v.number!==D.number).sort((x,y)=>(y.date||"").localeCompare(x.date||""))[0];if(!prev){toast("No earlier invoice with lines");return}
@@ -932,12 +961,13 @@ function viewExpenses(){
 
 
 /* ---------- Projects (from projects.growfast.agency): price each one and plan income ---------- */
-const PJ={list:[],names:{},ready:false,chan:null,err:""};
+const PJ={dir:[],list:[],names:{},ready:false,chan:null,err:""};
 const PJ_URL="https://projects.growfast.agency";
 async function loadPJ(){
-  const[a,b]=await Promise.all([sb.from("proj_projects").select("id,name,client,owner_id,owner_ids,owner_name,start_date,due_date,status,ours,completed_at,created_at").order("start_date",{ascending:true}),sb.rpc("proj_names")]);
+  const[a,b,cd]=await Promise.all([sb.from("proj_projects").select("id,name,client,sales_client_id,owner_id,owner_ids,owner_name,start_date,due_date,status,ours,completed_at,created_at").order("start_date",{ascending:true}),sb.rpc("proj_names"),sb.rpc("client_directory")]);
   PJ.ready=true;
   if(a.error){PJ.err=a.error.message}else{PJ.err="";PJ.list=a.data||[];PJ.names=Object.fromEntries(((b&&b.data)||[]).map(e=>[e.id,e.name]))}
+  if(cd&&!cd.error)PJ.dir=cd.data||[];
   if(!PJ.chan&&!a.error){PJ.chan=sb.channel("fin-proj").on("postgres_changes",{event:"*",schema:"public",table:"proj_projects"},()=>{clearTimeout(PJ.t);PJ.t=setTimeout(loadPJ,300)}).subscribe()}
   if(S.tab==="projects"||S.tab==="overview")render();else pjBadge();
 }
@@ -973,15 +1003,18 @@ function pjBill(d){if(!d)return"";const c=d.cur==="EUR"?"€":"₹",f=v=>c+inr.f
 function pjBadge(){const k=pjNeeds().length;["pjN","pjN2"].forEach(i=>{const b=document.getElementById(i);if(b){b.hidden=!k;b.textContent=k}})}
 function pjBanner(){const k=pjNeeds();if(!k.length)return"";
   return `<section class="card hrban"><div><strong>${plural(k.length,"new project")} ${k.length>1?"need":"needs"} a price</strong><p>${esc(k.slice(0,4).map(p=>p.name+(p.client?" · "+p.client:"")).join(", "))}</p></div><button class="btn p" data-pj="open">Set prices</button></section>`}
+const pjCliKey=p=>p.sales_client_id?"c:"+p.sales_client_id:p.client?"n:"+p.client.trim().toLowerCase():"none";
+function pjClients(){const m=new Map();PJ.list.forEach(p=>{const k=pjCliKey(p);if(!m.has(k))m.set(k,{k,name:k==="none"?"No client":(salesName(p.sales_client_id)||p.client.trim()),n:0});m.get(k).n++});return[...m.values()].sort((a,b)=>(a.k==="none")-(b.k==="none")||b.n-a.n||a.name.localeCompare(b.name))}
 function viewProjects(){
   if(!PJ.ready)return `<p class="empty">Loading projects…</p>`;
   if(PJ.err)return `<section class="card empty">Couldn't load projects: ${esc(PJ.err)}</section>`;
+  const CLS=pjClients();if(S.pjCli&&!CLS.some(c=>c.k===S.pjCli))S.pjCli="";const LIST=PJ.list.filter(p=>!S.pjCli||pjCliKey(p)===S.pjCli);
   const now=pjNow(),months=[...Array(6)].map((_,i)=>addM(now,i)),per=Object.fromEntries(months.map(m=>[m,0])),who=Object.fromEntries(months.map(m=>[m,[]]));
-  const sch={};PJ.list.forEach(p=>{const s=pjSched(p);sch[p.id]=s;months.forEach(m=>{const v=s.months[m]||0;if(v){per[m]+=v;who[m].push([p.name,v])}})});
+  const sch={};LIST.forEach(p=>{const s=pjSched(p);sch[p.id]=s;months.forEach(m=>{const v=s.months[m]||0;if(v){per[m]+=v;who[m].push([p.name,v])}})});
   const n3=months.slice(0,3).reduce((a,m)=>a+per[m],0),n6=months.reduce((a,m)=>a+per[m],0);
-  const openVal=PJ.list.filter(p=>pjOpen(p)&&pjPrice(p)).reduce((a,p)=>a+Object.entries(sch[p.id].months).filter(([m])=>m>=now).reduce((x,[,v])=>x+v,0),0);
+  const openVal=LIST.filter(p=>pjOpen(p)&&pjPrice(p)).reduce((a,p)=>a+Object.entries(sch[p.id].months).filter(([m])=>m>=now).reduce((x,[,v])=>x+v,0),0);
   const costs=payroll()+monthlyExp(),hi=Math.max(costs,...months.map(m=>per[m]),1);
-  const need=pjNeeds(),priced=PJ.list.filter(p=>pjOpen(p)&&pjPrice(p)),done=PJ.list.filter(p=>!pjOpen(p));
+  const need=LIST.filter(p=>pjOpen(p)&&!pjPrice(p)),priced=LIST.filter(p=>pjOpen(p)&&pjPrice(p)),done=LIST.filter(p=>!pjOpen(p));
   const nextPay=p=>{const e=Object.entries(sch[p.id].months).filter(([m,v])=>m>=now&&v>0).sort()[0];return e?`${money(e[1],1)} <span class="tag">${MON_S(e[0])}</span>`:`<span class="tag">—</span>`};
   const dates=p=>`${p.start_date?fmtD(p.start_date):"No start"} → ${p.due_date?fmtD(p.due_date):"open"}`;
   const st=p=>`<span class="pjst" data-s="${esc(p.status)}">${esc(p.status)}</span>`;
@@ -991,6 +1024,7 @@ function viewProjects(){
   const row=p=>{const d=pjPrice(p),s=sch[p.id];return `<tr><td>${nm(p)}</td><td>${st(p)}</td><td><span class="tag">${dates(p)}</span></td><td>${d?esc(pjBill(d)):`<span class="tag">No price yet</span>`}</td><td class="r num">${d?money(s.total)+(s.open?`<br><span class="tag">next 12 months</span>`:""):"—"}${marg(p)}</td><td class="r num">${d?nextPay(p):"—"}</td><td class="r"><button class="${d?"row-btn":"btn p"}" data-pj="edit:${esc(p.id)}">${d?"Edit":"Set price"}</button></td></tr>`};
   const bars=months.map(m=>{const v=per[m],w=v/hi*100,c=costs/hi*100,ok=v>=costs;return `<div class="pjrow" title="${esc(who[m].map(([a,b])=>a+": "+money(b)).join("\n")||"Nothing expected")}"><span class="pjm">${MON_S(m)}${m.slice(5)==="01"?" "+m.slice(0,4):""}</span><span class="pjbar"><i style="width:${w.toFixed(1)}%" class="${ok?"ok":""}"></i>${costs?`<b style="left:${c.toFixed(1)}%"></b>`:""}</span><span class="num pjv">${money(v,1)}</span></div>`}).join("");
   return `<section class="head"><div><h2>Projects</h2><p>Every approved project from <a href="${PJ_URL}" target="_blank" rel="noopener">projects.growfast.agency</a> lands here. Set a price to see what it brings in, month by month. Prices are only visible in Finances.</p></div></section>
+  ${CLS.length>1?`<div class="chips pjcl" role="group" aria-label="Filter by client"><button class="chip${S.pjCli?"":" on"}" data-pjc="">All clients · ${PJ.list.length}</button>${CLS.map(c=>`<button class="chip${S.pjCli===c.k?" on":""}" data-pjc="${esc(c.k)}">${esc(c.name)} · ${c.n}</button>`).join("")}</div>`:""}
   <section class="pjstats">
     <div class="card"><span class="tag">Expected next 3 months</span><b class="num">${money(n3,1)}</b></div>
     <div class="card"><span class="tag">Expected next 6 months</span><b class="num">${money(n6,1)}</b></div>
@@ -999,7 +1033,7 @@ function viewProjects(){
   </section>
   <section class="card"><div class="head" style="margin-bottom:10px"><div><h3 style="margin:0">Project income by month</h3><p class="tag" style="margin:4px 0 0">From priced projects only.${costs?` The line marks your monthly running costs (${money(costs,1)}: team + expenses); a green bar covers them.`:""}</p></div></div>${bars}</section>
   ${need.length?`<section class="card"><h3 style="margin:0 0 10px">Needs a price (${need.length})</h3><div class="scroll"><table class="pjt">${head}<tbody>${need.map(row).join("")}</tbody></table></div></section>`:""}
-  <section class="card"><h3 style="margin:0 0 10px">Priced projects (${priced.length})</h3>${priced.length?`<div class="scroll"><table class="pjt">${head}<tbody>${priced.map(row).join("")}</tbody></table></div>`:`<p class="empty">${PJ.list.length?"No open project has a price yet.":"No projects yet. Add them on projects.growfast.agency and they'll appear here."}</p>`}
+  <section class="card"><h3 style="margin:0 0 10px">Priced projects (${priced.length})</h3>${priced.length?`<div class="scroll"><table class="pjt">${head}<tbody>${priced.map(row).join("")}</tbody></table></div>`:`<p class="empty">${LIST.length?"No open project has a price yet.":"No projects yet. Add them on projects.growfast.agency and they'll appear here."}</p>`}
   ${done.length?`<details class="past"><summary>Completed projects (${done.length})</summary><div class="scroll"><table class="pjt">${head}<tbody>${done.map(row).join("")}</tbody></table></div></details>`:""}</section>`;
 }
 const PJ_HRS=176; /* working hours in a month: 22 days x 8 h */
@@ -1110,6 +1144,7 @@ function openPJ(id){
     if(a.dataset.act==="pjDel"){if(a.textContent!=="Remove for sure?"){a.textContent="Remove for sure?";return}put("projfin",p.id,null);sheet.innerHTML="";toast("Price removed");return}
     if(a.dataset.act==="close"&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 }
+document.addEventListener("click",e=>{const pc=e.target.closest("[data-pjc]");if(pc){S.pjCli=pc.dataset.pjc;render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pj]");if(!b)return;const v=b.dataset.pj;
   if(v==="open"){S.tab="projects";try{localStorage.setItem("ledger-tab","projects")}catch(_){}render();window.scrollTo(0,0);return}
   if(v.startsWith("edit:"))openPJ(v.slice(5))});
