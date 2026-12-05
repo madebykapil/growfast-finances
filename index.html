@@ -230,6 +230,8 @@ table.lines input{min-height:38px;font-size:15px;padding:0 8px}table.lines td{pa
 }
 }
 a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline-flex;align-items:center}
+.plancard .plan{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--sunk);margin-top:8px}
+.plancard .plan>div:first-child{display:flex;flex-direction:column;gap:2px}.plancard .plan b{font-size:22px}.plancard .plan .acts{margin:0}
 </style>
 </head>
 <body>
@@ -424,6 +426,8 @@ function attention(st){
   if(!Object.values(S.invoices).some(v=>v.month===lastM)&&!(S.actuals[lastM]&&!S.actuals[lastM].basis))out.push(["info",`Create the ${MON_S(lastM)} invoice`,"So last month's income shows up straight away.",["invoices",""]]);
   const unpaid=Object.values(S.invoices).filter(v=>invStatus(v)==="sent"&&v.month<lastM);if(unpaid.length)out.push(["warn",`${plural(unpaid.length,"invoice")} not paid yet`,unpaid.map(v=>`${v.number||fmtYM(v.month)} · ${EU(invTotal(v))}`).join(", ")+". Chase payment or check the latest statement.",["invoices",""]]);
   {const np=Object.values(S.people).filter(p=>isLive(p)&&isEmp(p)&&!p.pay);if(np.length)out.push(["info",`${plural(np.length,"team member")} without pay in HR`,np.map(p=>p.name).join(", ")+". HR proposes the salary and you confirm it, so payroll stays right.",["team",""]])}
+  {const old=Object.values(S.invoices).filter(v=>invStatus(v)==="draft"&&v.month<thisM());if(old.length)out.push(["warn",`${old.map(v=>monthName(v.month)).join(", ")} invoice is still a plan`,"Check the hours and mark it sent so it counts as income.",["invoices",""]]);
+   const pl=planOf(thisM());if(pl){const t=invTotal(pl[1]);out.push(["info",`${monthName(thisM())} invoice planned: ${EU(t)}`,`About ${money(t*(n(pl[1].rate)||n((S.settings.fx||{}).EUR)||105),1)}. Keep the hours up to date as work happens.`,["invoices",""]])}}
   if(!S.bank[lastM])out.push(["info",`Upload the ${MON_S(lastM)} bank statement`,"Updates your cash and checks every payment.",["books","up"]]);
   if(!out.length)out.push(["good","All clear","Nothing needs your attention right now.",null]);
   return out;
@@ -717,9 +721,28 @@ function monthInv(m){const L=Object.values(S.invoices).filter(v=>v.month===m&&v.
   const eur=L.reduce((a,v)=>a+invTotal(v),0),allRec=L.every(v=>v.received!=null);
   return{eur,rate:n(L[0].rate)||n((S.settings.fx||{}).EUR)||105,number:L.map(v=>v.number).filter(Boolean).join(", "),received:allRec?L.reduce((a,v)=>a+n(v.received),0):null}}
 const isWMI=v=>/we make it|wmi/i.test((v.client&&v.client.name)||"We Make It");
-const STAT={draft:["Draft","var(--mut)"],sent:["Awaiting payment","#C08A10"],paid:["Paid","var(--good)"]};
+const STAT={draft:["Planned","#7A68D6"],sent:["Awaiting payment","#C08A10"],paid:["Paid","var(--good)"]};
 const invStatus=v=>v.status||(v.received!=null?"paid":"sent");
+/* Planning: a month's invoice can be started early as a draft ("planned"), filled in as the month goes, then marked sent. */
+const thisM=()=>isoD(new Date()).slice(0,7);
+const planOf=m=>Object.entries(S.invoices).find(([,v])=>v.month===m&&invStatus(v)==="draft")||null;
+const lastSentInv=()=>Object.values(S.invoices).filter(v=>invStatus(v)!=="draft"&&v.lines&&v.lines.length).sort((a,b)=>(b.date||b.month).localeCompare(a.date||a.month))[0]||null;
+/* starting lines for a month: monthly saved work + hourly work from the last invoice, hours as a first guess */
+function planLines(cid){const live=Object.values(S.items||{}).filter(x=>isLive(x)&&(!x.client||x.client===cid));
+  const L=live.filter(x=>x.type==="Monthly").map(x=>({d:x.name,hsn:x.hsn||"",q:n(x.qty)||1,r:n(x.rate)}));
+  const last=lastSentInv(),have=new Set(L.map(l=>l.d)),hourly=new Set(live.filter(x=>x.type==="Hourly").map(x=>x.name));
+  if(last)last.lines.forEach(l=>{if(!have.has(l.d)&&hourly.has(l.d)){L.push({d:l.d,hsn:l.hsn||"",q:n(l.q),r:n(l.r)});have.add(l.d)}});
+  return L}
 
+function planCard(){
+  const m=thisM(),pl=planOf(m),nx=addM(m,1),plN=planOf(nx),late=new Date().getDate()>=20,fx=n((S.settings.fx||{}).EUR)||105;
+  const sentThis=Object.values(S.invoices).some(v=>v.month===m&&invStatus(v)!=="draft");
+  const card=(mm,p,cta)=>{if(p){const[id,v]=p,t=invTotal(v);return `<div class="plan"><div><span class="tag">Planned · ${esc(monthName(mm))}</span><b class="num">${EU(t)}</b><span class="tag">≈ ${money(t*(n(v.rate)||fx),1)} · ${plural((v.lines||[]).length,"line")} · ${esc(v.number||"")}</span></div><div class="acts"><button class="btn p" data-act="invOpen" data-id="${esc(id)}">Continue planning</button></div></div>`}
+    const est=planLines(Object.keys(S.clients||{})[0]||""),t=est.reduce((a,l)=>a+n(l.q)*n(l.r),0);
+    return `<div class="plan"><div><span class="tag">${esc(monthName(mm))}</span><b class="num">${t?"≈ "+EU(t):"Not planned yet"}</b><span class="tag">${t?"Monthly work + last invoice's hours, as a starting point":"Start a plan to add work as the month goes"}</span></div><div class="acts"><button class="btn${cta?" p":""}" data-act="invPlan" data-m="${mm}">Plan ${esc(MON_S(mm))} invoice</button></div></div>`};
+  const parts=[];if(!sentThis)parts.push(card(m,pl,true));if(late||plN||sentThis)parts.push(card(nx,plN,sentThis));
+  if(!parts.length)return"";
+  return `<section class="card plancard"><div class="head" style="margin-bottom:6px"><h3>Plan ahead</h3></div><p class="tag" style="margin:0 0 10px">Start this month's invoice now and add hours as work happens. It stays a plan (not counted as income) until you open it at month end and choose <b>Save &amp; mark sent</b>.</p>${parts.join("")}</section>`}
 function viewInvoices(){
   if(S.invEdit)return viewInvEditor();
   const L=Object.entries(S.invoices).map(([id,v])=>({id,...v})).sort((a,b)=>(b.date||b.month+"-28").localeCompare(a.date||a.month+"-28"));
@@ -730,6 +753,7 @@ function viewInvoices(){
   <div class="kpis"><div class="kpi"><span class="l">Invoiced in FY ${fy}</span><span class="v num">${EU(inFY.reduce((a,v)=>a+invTotal(v),0))}</span><span class="s">${plural(inFY.length,"invoice")}</span></div>
   <div class="kpi"><span class="l">Awaiting payment</span><span class="v num ${dueE?"":"pos"}">${EU(dueE)}</span><span class="s">${due.length?due.map(v=>esc(v.number||fmtYM(v.month))).join(", "):"All paid"}</span></div>
   <div class="kpi"><span class="l">Last paid</span><span class="v num">${(()=>{const p=L.find(v=>v.received!=null);return p?money(p.received,1):"–"})()}</span><span class="s">${(()=>{const p=L.find(v=>v.received!=null);return p?`${esc(p.number||"")} · ${EU(invTotal(p))}`:"Marked when WMI's payment is in a statement"})()}</span></div></div>
+  ${planCard()}
   <section class="card" style="padding:0"><div class="scroll"><table><thead><tr><th>Invoice</th><th>Client</th><th>Period</th><th class="r">Total</th><th>Status</th><th></th></tr></thead><tbody>
   ${L.length?L.map(v=>{const st=invStatus(v);return `<tr><td><strong>${esc(v.number||"(no number)")}</strong><br><span class="tag">${dmy(v.date)||fmtYM(v.month)}</span></td><td>${esc((v.client&&v.client.name)||"We Make IT B.V.")}</td><td>${esc(v.period||monthName(v.month))}</td><td class="r num">${EU(invTotal(v))}${v.received!=null?`<br><span class="tag">${money(v.received)} received</span>`:""}</td><td><span class="badge" style="color:${STAT[st][1]}">${STAT[st][0]}</span></td><td class="r"><button class="row-btn" data-act="invOpen" data-id="${esc(v.id)}">Open</button></td></tr>`}).join(""):`<tr><td colspan="6" class="empty">No invoices yet.</td></tr>`}
   </tbody></table></div></section>
@@ -741,11 +765,12 @@ function viewInvoices(){
     <button class="row-btn" data-act="coEdit" style="margin-top:4px">Edit your company &amp; bank details</button></section></div>`;
   return h;
 }
-function newDraft(){
-  const d=new Date(),last=new Date(d.getFullYear(),d.getMonth(),0),useLast=d.getDate()<=15;const date=isoD(useLast?last:d);const month=date.slice(0,7);
+function newDraft(planM){
+  const d=new Date(),last=new Date(d.getFullYear(),d.getMonth(),0),useLast=d.getDate()<=15;let date=isoD(useLast?last:d);
+  if(planM)date=isoD(new Date(+planM.slice(0,4),+planM.slice(5,7),0));const month=date.slice(0,7);
   const cid=Object.keys(S.clients||{})[0]||"",c=(S.clients||{})[cid]||{};
-  const lines=Object.values(S.items||{}).filter(x=>isLive(x)&&x.type==="Monthly"&&(!x.client||x.client===cid)).map(x=>({d:x.name,hsn:x.hsn||"",q:n(x.qty)||1,r:n(x.rate)}));
-  return{_new:true,number:nextNumber(date),date,due:date,terms:c.terms||"Due on receipt",month,period:monthName(month),clientId:cid,lines:lines.length?lines:[{d:"",hsn:"998313",q:1,r:n(c.rate)||28}],rate:n((S.settings.fx||{}).EUR)||105,status:"draft"};
+  const lines=planM?planLines(cid):Object.values(S.items||{}).filter(x=>isLive(x)&&x.type==="Monthly"&&(!x.client||x.client===cid)).map(x=>({d:x.name,hsn:x.hsn||"",q:n(x.qty)||1,r:n(x.rate)}));
+  return{_new:true,number:nextNumber(date),date,due:date,terms:c.terms||"Due on receipt",month,period:monthName(month),clientId:cid,lines:lines.length?lines:[{d:"",hsn:"998313",q:1,r:n(c.rate)||28}],rate:n((S.settings.fx||{}).EUR)||105,status:"draft",_plan:!!planM};
 }
 function draftFrom(id){const v=S.invoices[id];const cid=Object.entries(S.clients||{}).find(([,c])=>v.client&&c.name===v.client.name)?.[0]||Object.keys(S.clients||{})[0]||"";
   return{...JSON.parse(JSON.stringify(v)),_id:id,clientId:cid,lines:v.lines&&v.lines.length?JSON.parse(JSON.stringify(v.lines)):[{d:"Services",hsn:"998313",q:1,r:n(v.eur)}],status:invStatus(v)}}
@@ -753,8 +778,9 @@ function dueFrom(date,terms){const m=String(terms).match(/(\d+)/);if(!m||!date)r
 function viewInvEditor(){
   const D=S.invEdit,c=(S.clients||{})[D.clientId]||{},tot=invTotal(D),items=Object.entries(S.items||{}).filter(([,x])=>isLive(x)&&(!x.client||x.client===D.clientId));
   const used=new Set(D.lines.map(l=>l.d));
-  return `<section class="head"><div><h2>${D._new?"New invoice":esc(D.number)}</h2><p>${D._new?"Monthly work is already added. Add this month's hours, check the numbers, then save.":"Edit, print or mark as paid."}</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="invBack">Back</button><button class="btn" data-act="invPrint">Print / Save PDF</button><button class="btn p" data-act="invSave" data-st="${D.status==="draft"?"sent":D.status}">${D.status==="draft"?"Save &amp; mark sent":"Save"}</button></div></section>
+  const isPlan=D.status==="draft";
+  return `<section class="head"><div><h2>${isPlan?"Plan · "+esc(monthName(D.month)):D._new?"New invoice":esc(D.number)}</h2><p>${isPlan?(D._plan?"Monthly work is added, and hourly work is copied from last invoice as a first guess. Update the hours as the month goes and save the plan; at month end check it and mark it sent.":"Update the hours as the month goes and save the plan. At month end, check it and choose Save &amp; mark sent."):D._new?"Monthly work is already added. Add this month's hours, check the numbers, then save.":"Edit, print or mark as paid."}</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="invBack">Back</button><button class="btn" data-act="invPrint">Print / Save PDF</button>${isPlan?`<button class="btn" data-act="invSave" data-st="draft">Save plan</button>`:""}<button class="btn p" data-act="invSave" data-st="${isPlan?"sent":D.status}">${isPlan?"Save &amp; mark sent":"Save"}</button></div></section>
   <div class="inved"><section class="card sim">
     <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"><label>Client<select data-iv="clientId">${Object.entries(S.clients||{}).map(([id,x])=>`<option value="${esc(id)}"${id===D.clientId?" selected":""}>${esc(x.name)}</option>`).join("")}</select></label><label>Invoice number<input data-iv="number" value="${esc(D.number)}"></label>
     <label>Invoice date<input type="date" data-iv="date" value="${esc(D.date)}"></label><label>Period (month)<input type="month" data-iv="month" value="${esc(D.month)}"></label>
@@ -764,7 +790,7 @@ function viewInvEditor(){
     ${D.lines.map((l,i)=>`<tr><td><input data-li="${i}" data-k="d" value="${esc(l.d)}" aria-label="Description"></td><td><input data-li="${i}" data-k="hsn" value="${esc(l.hsn)}" style="width:90px" aria-label="HSN/SAC"></td><td><input data-li="${i}" data-k="q" type="number" step="0.25" value="${esc(l.q)}" style="width:84px;text-align:right" aria-label="Quantity"></td><td><input data-li="${i}" data-k="r" type="number" step="0.01" value="${esc(l.r)}" style="width:96px;text-align:right" aria-label="Rate"></td><td class="r num" data-amt="${i}">${eu(n(l.q)*n(l.r))}</td><td><button class="pe-x" data-act="invDelLine" data-i="${i}" aria-label="Remove line">×</button></td></tr>`).join("")}
     </tbody></table></div>
     <div class="pe-tot" style="position:static"><span>Total <b class="num" id="invTot">${EU(tot)}</b></span><span>≈ <b class="num" id="invInr">${money(tot*n(D.rate),1)}</b> at ₹<input data-iv="rate" type="number" step="0.01" value="${esc(D.rate)}" style="width:80px;min-height:32px;display:inline-block" aria-label="Rupees per euro"></span></div>
-    ${!D._new?`<div class="acts" style="justify-content:flex-start">${D.status!=="paid"?`<button class="btn" data-act="invPaid">Mark paid…</button>`:`<span class="tag">Paid${D.received!=null?" · "+money(D.received)+" received":""}${D.paidOn?" on "+fmtD(D.paidOn):""}</span>`}${D.status==="draft"?`<button class="btn d" data-act="invDel">Delete draft</button>`:""}</div>`:""}
+    ${!D._new?`<div class="acts" style="justify-content:flex-start">${D.status!=="paid"?`<button class="btn" data-act="invPaid">Mark paid…</button>`:`<span class="tag">Paid${D.received!=null?" · "+money(D.received)+" received":""}${D.paidOn?" on "+fmtD(D.paidOn):""}</span>`}${D.status==="draft"?`<button class="btn d" data-act="invDel">Delete plan</button>`:""}</div>`:""}
   </section>
   <section class="card" style="padding:14px;background:var(--sunk)"><h3 style="margin:0 0 10px 4px;font-size:16px">Preview</h3><div class="paperwrap"><div class="paper" id="paper">${paperHTML(D,c)}</div></div></section></div>`;
 }
@@ -792,7 +818,7 @@ async function saveInvoice(status){
   doc.eur=invTotal(doc);["received","paidOn","file"].forEach(k=>{if(D[k]!=null)doc[k]=D[k]});
   if(D._id&&D._id!==id)await put("invoices",D._id,null);
   await put("invoices",id,doc);const e=buildEstimate(doc.month);if(e)await put("actuals",doc.month,e);
-  S.invEdit=null;render();toast(status==="sent"?"Invoice saved and marked sent":"Invoice saved");
+  S.invEdit=null;render();toast(status==="sent"?"Invoice saved and marked sent":status==="draft"?"Plan saved for "+monthName(doc.month):"Invoice saved");
 }
 function openItem(id){
   const x=id?S.items[id]:{type:"Hourly",hsn:"998313",rate:28,client:Object.keys(S.clients||{})[0]||""};
@@ -838,6 +864,7 @@ function openPaid(){
 function invClick(k,a){
   const D=S.invEdit;
   if(k==="invNew"){S.invEdit=newDraft();render();window.scrollTo(0,0)}
+  else if(k==="invPlan"){const ex=planOf(a.dataset.m);S.invEdit=ex?draftFrom(ex[0]):newDraft(a.dataset.m);render();window.scrollTo(0,0)}
   else if(k==="invOpen"){S.invEdit=draftFrom(a.dataset.id);render();window.scrollTo(0,0)}
   else if(k==="invBack"){S.invEdit=null;render()}
   else if(k==="invAddItem"){const x=S.items[a.dataset.id];D.lines=D.lines.filter(l=>l.d||n(l.r)!==n(((S.clients||{})[D.clientId]||{}).rate||28)||n(l.q)!==1);D.lines.push({d:x.name,hsn:x.hsn||"",q:x.type==="Hourly"?"":1,r:n(x.rate)});render();const ins=document.querySelectorAll('[data-k="q"]');(x.type==="Hourly"?ins[ins.length-1]:null)?.focus()}
