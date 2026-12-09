@@ -235,6 +235,7 @@ a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline
 .plancard .plan>div:first-child{display:flex;flex-direction:column;gap:2px}.plancard .plan b{font-size:22px}.plancard .plan .acts{margin:0}
 </style>
 <script src="/gf-select.js?v=1"></script>
+<script src="/gf-login.js?v=1"></script>
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -1197,7 +1198,7 @@ function viewAuth(){
   const seg=m==="in"||m==="up"||m==="pin"?`<div class="seg" role="group"><button type="button" data-auth="pin" aria-pressed="${m==="pin"}">Team PIN</button><button type="button" data-auth="in" aria-pressed="${m==="in"}">Email</button><button type="button" data-auth="up" aria-pressed="${m==="up"}">Create account</button></div>`:"";
   const title={in:"Sign in",pin:"Sign in",up:"Create your account",forgot:"Reset your password",newpw:"Choose a new password",denied:"No access"}[m];
   let f="";
-  if(m==="pin")f=AUTH.dir?`<p class="tag" style="margin:0">Same name and PIN as Growfast Teams. Access is set in Growfast Admin.</p><div class="names" id="names">${AUTH.dir.map(d=>`<button type="button" data-pick="${esc(d.id)}" class="${AUTH.pick===d.id?"on":""}">${esc(d.name)}</button>`).join("")}</div><form id="af"><label>PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="4 to 6 digits" required></label><button class="btn p" ${AUTH.busy?"disabled":""}>Sign in</button></form>`:`<p class="tag">Loading the team list…</p>`;
+  if(m==="pin")f=`<p class="tag" style="margin:0">Same name and PIN as Growfast Teams. Access is set in Growfast Admin.</p><form id="af"><div id="names"></div><label>PIN<input id="pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="4 to 6 digits" required></label><button class="btn p" ${AUTH.busy?"disabled":""}>Sign in</button></form>`;
   else if(m==="denied")f=`<p>You're signed in as <strong>${esc(AUTH.name||AUTH.email)}</strong>, but you don't have access to Growfast finances yet. An admin can turn it on in Growfast Admin (admin.growfast.agency).</p><button class="btn" type="button" data-auth="signout">Sign out</button>`;
   else if(m==="newpw")f=`<form id="af"><label>New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><button class="btn p" ${AUTH.busy?"disabled":""}>Save password</button></form>`;
   else f=`<form id="af"><label>Email<input name="email" type="email" autocomplete="email" value="${email}" required></label>${m!=="forgot"?`<label>Password<input name="pw" type="password" minlength="8" autocomplete="${m==="up"?"new-password":"current-password"}" required></label>`:""}
@@ -1264,7 +1265,8 @@ sb.auth.onAuthStateChange((ev,session)=>{
   if(ev==="SIGNED_OUT"){S.mode="auth";AUTH.mode="in";render();return}
   if(ev==="SIGNED_IN"&&S.mode!=="db"&&AUTH.mode!=="newpw")afterLogin(session);
 });
-sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session);if(!data.session)loadDir()});
+sb.auth.getSession().then(({data})=>{if(AUTH.mode!=="newpw")afterLogin(data.session)});
+new MutationObserver(()=>{const n=document.getElementById("names");if(n&&!n.firstChild&&window.gfLogin)gfLogin.mount(n)}).observe(document.body,{childList:true,subtree:true});
 document.getElementById("out").addEventListener("click",()=>sb.auth.signOut());
 /* ---------- search ---------- */
 const qEl=document.getElementById("q"),sres=document.getElementById("sres");
@@ -1311,15 +1313,15 @@ document.getElementById("pw").addEventListener("click",()=>{
   sheet.onclick=e=>{const a=e.target.closest("[data-act=close]");if(a&&(e.target===a||a.tagName==="BUTTON"))sheet.innerHTML=""};
 });
 app.addEventListener("click",e=>{const b=e.target.closest("[data-auth]");if(!b)return;const k=b.dataset.auth;
-  if(k==="signout"){sb.auth.signOut();return}AUTH.mode=k;AUTH.msg="";AUTH.err=false;if(k==="pin")loadDir();render()});
+  if(k==="signout"){sb.auth.signOut();return}AUTH.mode=k;AUTH.msg="";AUTH.err=false;render()});
 app.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;AUTH.pick=b.dataset.pick;document.querySelectorAll("[data-pick]").forEach(x=>x.classList.toggle("on",x===b));app.querySelector('[name=pin]')?.focus()});
 async function loadDir(){if(AUTH.dir)return;const{data}=await sb.rpc("login_directory");AUTH.dir=(data||[]).filter(d=>d.claimed);DIRMAP=Object.fromEntries((data||[]).map(d=>[d.id,d.name]));if(S.mode==="auth")render()}
 app.addEventListener("submit",async e=>{if(e.target.id!=="af")return;e.preventDefault();const f=new FormData(e.target);const email=String(f.get("email")||"").trim().toLowerCase(),pw=String(f.get("pw")||"");
   AUTH.email=email||AUTH.email;AUTH.busy=true;AUTH.msg="";render();let r;const redirect=location.origin;
   try{
-    if(AUTH.mode==="pin"){const pin=String(f.get("pin")||"").trim();if(!AUTH.pick){AUTH.msg="Pick your name first";AUTH.err=true;AUTH.busy=false;render();return}
-      const res=await fetch(SB_URL+"/functions/v1/pin-auth",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY},body:JSON.stringify({action:"login",employee_id:AUTH.pick,pin})});const j=await res.json();
-      if(!res.ok||!j.session){r={error:{message:j.error||"Wrong PIN"}}}else{await sb.auth.setSession(j.session);AUTH.busy=false;return}}
+    if(AUTH.mode==="pin"){const pin=String(f.get("pin")||"").trim();
+      const j=await gfLogin.signIn({url:SB_URL,key:SB_KEY,fn:"pin-auth",pin});
+      if(!j.session){AUTH.msg=j.error;AUTH.err=true;AUTH.busy=false;render();return}else{await sb.auth.setSession(j.session);AUTH.busy=false;return}}
     else if(AUTH.mode==="in"){r=await sb.auth.signInWithPassword({email,password:pw});if(!r.error){AUTH.busy=false;return}}
     else if(AUTH.mode==="up"){r=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect}});if(!r.error){if(r.data.session){AUTH.busy=false;return}AUTH.mode="in";AUTH.msg="Account created. We've emailed you a confirmation link: open it, then come back here and sign in.";AUTH.err=false}}
     else if(AUTH.mode==="forgot"){r=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(!r.error){AUTH.msg="If that email has an account, a reset link is on its way.";AUTH.err=false}}
