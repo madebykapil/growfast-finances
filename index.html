@@ -236,6 +236,7 @@ a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline
 </style>
 <script src="/gf-select.js?v=1"></script>
 <script src="/gf-login.js?v=1"></script>
+<script src="/gf-meetings.js?v=1"></script>
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -248,6 +249,7 @@ a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline
     <button class="tab" role="tab" data-tab="invoices">Invoices</button>
     <button class="tab" role="tab" data-tab="projects">Projects<span class="tb" id="pjN" hidden></span></button>
     <button class="tab" role="tab" data-tab="hr">HR<span class="tb" id="hrN" hidden></span></button>
+    <button class="tab" role="tab" data-tab="meetings">Meetings</button>
   </nav>
   <button class="sbtn" id="sbtn" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
   <div class="srch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a payment, person or cost" aria-label="Search" autocomplete="off"><div class="sres" id="sres" hidden></div></div>
@@ -264,6 +266,7 @@ a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline
   <button class="mt2" data-mt="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 4 2.8 4 6"/></svg><span>Team</span></button>
   <button class="mt2" data-mt="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Expenses</span></button>
   <button class="mt2" data-mt="hr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg><span>HR requests</span><i class="tb" id="hrN2" hidden></i></button>
+  <button class="mt2" data-mt="meetings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Meetings</span></button>
 </div></div>
 <main id="app"><p class="empty">Loading your ledger…</p></main>
 <div id="sheet"></div>
@@ -276,7 +279,7 @@ const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_i
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const AUTH={mode:"pin",msg:"",err:false,busy:false};let DIRMAP={};
 const isPinMail=e=>/@pin\.growfast\.agency$/i.test(e||"");const nameOf=e=>{const m=String(e||"").match(/^e-([0-9a-f-]{36})@pin/i);return m&&DIRMAP[m[1]]?DIRMAP[m[1]]:String(e||"").split("@")[0]};
-try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices","projects","hr"].includes(t))S.tab=t}catch(e){}
+try{const t=localStorage.getItem("ledger-tab");if(["overview","books","team","expenses","invoices","projects","hr","meetings"].includes(t))S.tab=t}catch(e){}
 const n=v=>+v||0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr=new Intl.NumberFormat("en-IN",{maximumFractionDigits:0});
@@ -355,6 +358,9 @@ function hrBanner(){const p=hrPend(),k=p.sal.length+p.opn.length+p.evt.length;if
   const parts=[];if(p.opn.length)parts.push(plural(p.opn.length,"new role"));if(p.sal.length)parts.push(plural(p.sal.length,"pay change"));if(p.evt.length)parts.push(plural(p.evt.length,"event budget"));
   return `<section class="card hrban"><div><strong>HR is waiting for you: ${parts.length>1?parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1]:parts[0]}</strong><p>${esc([...p.opn.map(o=>o.title),...p.sal.map(hrName),...p.evt.map(e=>e.title)].slice(0,4).join(", "))}</p></div><button class="btn p" data-hr="open">Review</button></section>`}
 function curPay(s){const key=s.employee_id||("c:"+s.contractor_id);return HR.sal.filter(x=>x.status==="confirmed"&&(s.employee_id?x.employee_id===s.employee_id:x.contractor_id===s.contractor_id)&&x.effective_from<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]}
+function viewMeetings(){
+  return `<section class="card"><div class="head" style="margin-bottom:6px"><h3>Finance meetings</h3></div><p class="tag" style="margin:0 0 14px">Every meeting tagged Finance in <a href="https://meeting.growfast.agency" target="_blank" rel="noopener">Growfast Meeting</a>: budgets, pricing, payments, the accountant. Notes and outcomes stay here as the record. Only people with Finances access see them.</p><div id="finMeet" style="--work:var(--acc);--soft:var(--mut)"></div></section>`;
+}
 function viewHR(){
   if(!HR.ready)return `<p class="empty">Loading HR requests…</p>`;
   const p=hrPend();
@@ -1214,9 +1220,10 @@ function render(){
   if(S.mode==="loading")return;
   const hn=hrPend().sal.length+hrPend().opn.length+hrPend().evt.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
   {const hb2=document.getElementById("hrN2"),mb=document.getElementById("moreN");if(hb2){hb2.hidden=!hn;hb2.textContent=hn}if(mb){mb.hidden=!hn;mb.textContent=hn}
-   const inMore=["team","expenses","hr"].includes(S.tab);document.querySelectorAll("[data-mt]").forEach(b=>b.setAttribute("aria-selected",b.dataset.mt===S.tab||(b.dataset.mt==="more"&&inMore)))}
+   const inMore=["team","expenses","hr","meetings"].includes(S.tab);document.querySelectorAll("[data-mt]").forEach(b=>b.setAttribute("aria-selected",b.dataset.mt===S.tab||(b.dataset.mt==="more"&&inMore)))}
   pjBadge();
-  app.innerHTML=(S.tab==="overview"?hrBanner()+pjBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,projects:viewProjects,hr:viewHR}[S.tab])();
+  app.innerHTML=(S.tab==="overview"?hrBanner()+pjBanner():"")+({overview:viewOverview,books:viewBooks,team:viewTeam,expenses:viewExpenses,invoices:viewInvoices,projects:viewProjects,hr:viewHR,meetings:viewMeetings}[S.tab])();
+  if(S.tab==="meetings"&&window.gfMeetings)gfMeetings.mount(document.getElementById("finMeet"),{sb,scope:"finance"});
   if(S.tab==="overview")drawProj();
   if(S.tab==="invoices"&&S.invEdit){fitPaper();document.fonts&&document.fonts.ready.then(fitPaper)}
 }
