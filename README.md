@@ -15,10 +15,10 @@ Private finance ledger for Growfast Digital Studio, served at https://finances.g
 3. Every change anyone makes is recorded in `public.fin_activity` and shown under **Recent changes** on the Overview.
 
 ## HR requests
-The **HR** tab lists new roles, salary / rate changes and event budgets (Christmas, Diwali, birthdays, get-togethers…) sent from Growfast HR (hr.growfast.agency).
+The **HR** tab lists each month's salaries (worked out in HR from Office Hours: lates, leave, absences, with HR adjustments; Finance confirms, then marks them paid; *Copy list* gives name + amount for the bank), new roles, salary / rate changes and event budgets (Christmas, Diwali, birthdays, get-togethers…) sent from Growfast HR (hr.growfast.agency).
 Anyone who can open Finances (team members with Finances access, or emails in `fin_allowed`) can confirm or decline them;
 HR is notified in Growfast Teams either way. A banner on the Overview and a badge on the tab show how many are waiting,
-and new requests pop up live. Data: `public.hr_salaries` and `public.hr_openings` (repo `growfast-teams`, folder `supabase/migrations`).
+and new requests pop up live. Data: `public.hr_payruns`, `public.hr_salaries` and `public.hr_openings` (repo `growfast-teams`, folder `supabase/migrations`).
 
 ## Projects (from projects.growfast.agency)
 - The **Projects** tab lists every project added on https://projects.growfast.agency (read-only from `public.proj_projects`; finance users can read it through the `proj_select_fin` policy).

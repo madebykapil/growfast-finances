@@ -270,7 +270,7 @@ a.btn,a.row-btn{text-decoration:none!important;white-space:nowrap;display:inline
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
-const HR={evt:[],sal:[],opn:[],team:{},ready:false,chan:null,known:null};
+const HR={evt:[],sal:[],opn:[],run:[],team:{},ready:false,chan:null,known:null};
 const S={tab:"overview",people:{},finPeople:{},expenses:{},settings:{},actuals:{},bank:{},open:null,bookView:"pl",bankMonth:null,mode:"loading",invoices:{},rules:{},clients:{},items:{},invEdit:null,up:null,log:[]};
 const SB_URL="https://hiinrbnsqnqirzrmkbba.supabase.co",SB_KEY="sb_publishable_imEag_78uDzZEoowJJqjTw_A9uEbCe-";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -336,24 +336,28 @@ async function setHourly(pid,h){S.finPeople[pid]={...(S.finPeople[pid]||{}),hour
 
 /* ---------- HR requests (salaries and new roles waiting for Finance) ---------- */
 async function loadHR(){
-  const[a,b,c,d,e]=await Promise.all([sb.from("hr_salaries").select("*").order("proposed_at",{ascending:false}).limit(300),sb.from("hr_openings").select("*").order("requested_at",{ascending:false}).limit(100),sb.rpc("hr_team"),sb.from("hr_events").select("*").order("event_date",{ascending:true}).limit(300),sb.rpc("team_directory")]);
+  let[a,b,c,d,e,f]=await Promise.all([sb.from("hr_payruns").select("*").order("month",{ascending:false}).limit(24),sb.from("hr_salaries").select("*").order("proposed_at",{ascending:false}).limit(300),sb.from("hr_openings").select("*").order("requested_at",{ascending:false}).limit(100),sb.rpc("hr_team"),sb.from("hr_events").select("*").order("event_date",{ascending:true}).limit(300),sb.rpc("team_directory")]);
+  const run=a;[a,b,c,d,e]=[b,c,d,e,f];
   if(a.error||b.error)return;
+  HR.run=(run&&!run.error&&run.data)||[];
   HR.sal=a.data||[];HR.opn=b.data||[];HR.evt=(d&&!d.error&&d.data)||[];HR.team=Object.fromEntries((c.data||[]).map(e=>[e.id,e.name]));HR.ready=true;
   if(e&&!e.error){HR.dir=e.data||[];HR.dirErr=""}else HR.dirErr=(e&&e.error&&e.error.message)||"";buildTeam();
-  const ids=new Set([...HR.sal,...HR.opn,...HR.evt].filter(x=>x.status==="pending").map(x=>x.id));
-  if(HR.known){const fresh=[...ids].filter(i=>!HR.known.has(i));if(fresh.length){const o=HR.opn.find(x=>x.id===fresh[0]),sv=HR.sal.find(x=>x.id===fresh[0]),ev=HR.evt.find(x=>x.id===fresh[0]);toast(o?"HR requested a new role: "+o.title:ev?"HR asked for a budget: "+ev.title:"HR proposed pay for "+hrName(sv))}}
+  const ids=new Set([...HR.sal,...HR.opn,...HR.evt,...HR.run].filter(x=>x.status==="pending").map(x=>x.id+(x.updated_at||"")));
+  if(HR.known){const fresh=[...ids].filter(i=>!HR.known.has(i));if(fresh.length){const o=HR.opn.find(x=>x.id===fresh[0]),sv=HR.sal.find(x=>x.id===fresh[0]),ev=HR.evt.find(x=>x.id===fresh[0]),rn=HR.run.find(x=>x.id+(x.updated_at||"")===fresh[0]);toast(rn?"HR sent "+hrMon(rn.month)+" salaries to confirm":o?"HR requested a new role: "+o.title:ev?"HR asked for a budget: "+ev.title:"HR proposed pay for "+hrName(sv))}}
   HR.known=ids;
-  if(!HR.chan){HR.chan=sb.channel("fin-hr").on("postgres_changes",{event:"*",schema:"public",table:"hr_salaries"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_openings"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_events"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_records"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).subscribe()}
+  if(!HR.chan){HR.chan=sb.channel("fin-hr").on("postgres_changes",{event:"*",schema:"public",table:"hr_salaries"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_openings"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_events"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_payruns"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).on("postgres_changes",{event:"*",schema:"public",table:"hr_records"},()=>{clearTimeout(HR.t);HR.t=setTimeout(loadHR,300)}).subscribe()}
   render();
 }
-const hrPend=()=>({sal:HR.sal.filter(x=>x.status==="pending"),opn:HR.opn.filter(x=>x.status==="pending"),evt:HR.evt.filter(x=>x.status==="pending")});
+const hrPend=()=>({sal:HR.sal.filter(x=>x.status==="pending"),opn:HR.opn.filter(x=>x.status==="pending"),evt:HR.evt.filter(x=>x.status==="pending"),run:HR.run.filter(x=>x.status==="pending"||x.status==="confirmed")});
+const hrMon=m=>new Date(String(m).slice(0,7)+"-01T00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+const hrDays=v=>{v=Math.round(n(v)*10)/10;return v+(v===1?" day":" days")};
 const hrName=s=>s?(s.employee_id?(HR.team[s.employee_id]||"Team member"):(s.target_name||"Freelancer")):"";
 const hrWho=id=>HR.team[id]||"HR";
 const hrAmt=(v,c)=>(c==="INR"?"₹":c+" ")+inr.format(Math.round(n(v)));
 const hrD=t=>t?new Date(String(t).length===10?t+"T00:00":t).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
-function hrBanner(){const p=hrPend(),k=p.sal.length+p.opn.length+p.evt.length;if(!k)return"";
-  const parts=[];if(p.opn.length)parts.push(plural(p.opn.length,"new role"));if(p.sal.length)parts.push(plural(p.sal.length,"pay change"));if(p.evt.length)parts.push(plural(p.evt.length,"event budget"));
-  return `<section class="card hrban"><div><strong>HR is waiting for you: ${parts.length>1?parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1]:parts[0]}</strong><p>${esc([...p.opn.map(o=>o.title),...p.sal.map(hrName),...p.evt.map(e=>e.title)].slice(0,4).join(", "))}</p></div><button class="btn p" data-hr="open">Review</button></section>`}
+function hrBanner(){const p=hrPend(),k=p.sal.length+p.opn.length+p.evt.length+p.run.length;if(!k)return"";
+  const parts=[];p.run.forEach(r=>parts.push(hrMon(r.month)+" salaries "+(r.status==="pending"?"to confirm":"to pay")));if(p.opn.length)parts.push(plural(p.opn.length,"new role"));if(p.sal.length)parts.push(plural(p.sal.length,"pay change"));if(p.evt.length)parts.push(plural(p.evt.length,"event budget"));
+  return `<section class="card hrban"><div><strong>HR is waiting for you: ${parts.length>1?parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1]:parts[0]}</strong><p>${esc([...p.run.map(r=>hrAmt(r.total,r.currency)+" for "+plural(r.people,"person").replace("persons","people")),...p.opn.map(o=>o.title),...p.sal.map(hrName),...p.evt.map(e=>e.title)].slice(0,4).join(", "))}</p></div><button class="btn p" data-hr="open">Review</button></section>`}
 function curPay(s){const key=s.employee_id||("c:"+s.contractor_id);return HR.sal.filter(x=>x.status==="confirmed"&&(s.employee_id?x.employee_id===s.employee_id:x.contractor_id===s.contractor_id)&&x.effective_from<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]}
 function viewHR(){
   if(!HR.ready)return `<p class="empty">Loading HR requests…</p>`;
@@ -379,17 +383,28 @@ function viewHR(){
     ${x.notes?`<div class="why"><strong>Notes:</strong> ${esc(x.notes)}</div>`:""}
     <p class="tag" style="margin:0">Requested by ${esc(hrWho(x.requested_by))} · ${hrD(x.requested_at)} · events so far in ${yr} (spent or approved): ${hrAmt(yt,x.currency)}</p>
     <div class="acts"><input id="hn-${esc(x.id)}" placeholder="Note for HR (needed if you decline)" aria-label="Note for HR"><button class="btn p" data-hr="evt:${esc(x.id)}:1">Approve budget</button><button class="btn d" data-hr="evt:${esc(x.id)}:0">Decline</button></div></section>`};
-  const done=[...HR.evt.filter(x=>x.status!=="pending").map(e=>({t:e.decided_at||e.requested_at,l:"Event · "+e.title+" · "+hrAmt(e.budget,e.currency)+(e.status==="done"&&e.actual!=null?" (spent "+hrAmt(e.actual,e.currency)+")":""),st:e.status,by:e.decided_label||hrWho(e.decided_by),note:e.decision_note})),...HR.opn.filter(x=>x.status!=="pending").map(o=>({t:o.decided_at||o.requested_at,l:"Role · "+o.title,st:o.status,by:o.decided_label||hrWho(o.decided_by),note:o.decision_note})),...HR.sal.filter(x=>x.status!=="pending").map(s=>({t:s.decided_at||s.proposed_at,l:hrName(s)+" · "+hrAmt(s.amount,s.currency)+" "+s.cycle.toLowerCase(),st:s.status,by:s.decided_label||hrWho(s.decided_by),note:s.decision_note}))].sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,20);
-  const lab={approved:"Confirmed",confirmed:"Confirmed",rejected:"Declined",filled:"Confirmed · filled",closed:"Confirmed · closed",done:"Approved · done"};
-  return `<div class="head" style="margin-bottom:16px"><div><h2 style="margin:0">HR requests</h2><p class="tag" style="font-size:14px;margin:4px 0 0">New roles, pay changes and event budgets from Growfast HR. Nothing goes ahead until you confirm it; HR is notified either way.</p></div><a class="btn" href="https://hr.growfast.agency" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--acc)">Open HR ↗</a></div>
-  ${p.opn.length+p.sal.length+p.evt.length?p.opn.map(opn).join("")+p.sal.map(sal).join("")+p.evt.map(evt).join(""):`<section class="card empty" style="text-align:center">Nothing waiting. New requests from HR appear here straight away.</section>`}
+  const run=r=>{const L=(Array.isArray(r.lines)?r.lines:[]),inc=L.filter(l=>l.include!==false),out=L.filter(l=>l.include===false),cur=r.currency;
+    const cut=inc.reduce((a,l)=>a+n(l.deduction),0),adj=inc.reduce((a,l)=>a+n(l.adj),0),pend=r.status==="pending";
+    const why=l=>{const W=[];if(n(l.lateDays))W.push(l.late+" late");if(n(l.absent))W.push(hrDays(l.absent)+" absent");if(n(l.rejected))W.push(hrDays(l.rejected)+" declined leave");if(n(l.leave&&l.leave.unpaid))W.push(hrDays(l.leave.unpaid)+" unpaid leave");if(n(l.overQuota))W.push(hrDays(l.overQuota)+" over leave quota");if(n(l.short))W.push(l.short+" short day"+(l.short>1?"s":""));return W.join(", ")};
+    return `<section class="card hrq"><span class="kind">SALARIES · ${esc(hrMon(r.month).toUpperCase())}</span><h3>${hrAmt(r.total,cur)} to credit</h3>
+    <div class="meta"><span>${plural(inc.length,"person").replace("persons","people")}</span><span>Salaries ${hrAmt(inc.reduce((a,l)=>a+n(l.gross),0),cur)}</span>${cut?`<span class="dn">Cut ${hrAmt(cut,cur)} for lates, leave &amp; absence</span>`:""}${adj?`<span class="${adj>0?"up":"dn"}">HR adjustments ${adj>0?"+":"−"}${hrAmt(Math.abs(adj),cur)}</span>`:""}</div>
+    <div class="hrhist">${inc.map(l=>`<div><span><strong>${esc(l.name)}</strong>${n(l.deduction)?` <span class="tag">· −${hrAmt(l.deduction,cur)} (${esc(why(l))})</span>`:""}${n(l.adj)?` <span class="tag">· ${n(l.adj)>0?"+":"−"}${hrAmt(Math.abs(n(l.adj)),cur)} ${esc(l.adjNote||"")}</span>`:""}</span><span class="num nowrap">${hrAmt(l.final,cur)}</span></div>`).join("")}${out.length?`<div><span class="tag">Not paid this month: ${esc(out.map(l=>l.name).join(", "))}</span><span></span></div>`:""}</div>
+    ${r.note?`<div class="why"><strong>HR note:</strong> ${esc(r.note)}</div>`:""}
+    <p class="tag" style="margin:0">Sent by ${esc(r.proposed_label||hrWho(r.proposed_by))} · ${hrD(r.proposed_at)} · day rate = salary ÷ ${esc(L[0]?.wd??"")} working days; every ${esc(r.rules?.lateEvery??3)} lates cut ${hrDays(r.rules?.lateCut??.5)}${r.status==="confirmed"?` · confirmed by ${esc(r.decided_label||"Finance")}, ${hrD(r.decided_at)}`:""}</p>
+    <div class="acts">${pend?`<input id="hn-${esc(r.id)}" placeholder="Note for HR (needed if you decline)" aria-label="Note for HR"><button class="btn p" data-hr="run:${esc(r.id)}:1">Confirm salaries</button><button class="btn d" data-hr="run:${esc(r.id)}:0">Send back</button>`:`<input id="hn-${esc(r.id)}" placeholder="Bank reference (optional)" aria-label="Bank reference"><button class="btn p" data-hr="paid:${esc(r.id)}:1">Mark as paid</button>`}<button class="btn" data-hrcopy="${esc(r.id)}">Copy list</button></div></section>`};
+  const done=[...HR.run.filter(x=>x.status==="paid"||x.status==="rejected").map(r=>({t:r.paid_at||r.decided_at||r.proposed_at,l:"Salaries · "+hrMon(r.month)+" · "+hrAmt(r.total,r.currency),st:r.status,by:r.paid_label||r.decided_label||"Finance",note:r.paid_note||r.decision_note})),...HR.evt.filter(x=>x.status!=="pending").map(e=>({t:e.decided_at||e.requested_at,l:"Event · "+e.title+" · "+hrAmt(e.budget,e.currency)+(e.status==="done"&&e.actual!=null?" (spent "+hrAmt(e.actual,e.currency)+")":""),st:e.status,by:e.decided_label||hrWho(e.decided_by),note:e.decision_note})),...HR.opn.filter(x=>x.status!=="pending").map(o=>({t:o.decided_at||o.requested_at,l:"Role · "+o.title,st:o.status,by:o.decided_label||hrWho(o.decided_by),note:o.decision_note})),...HR.sal.filter(x=>x.status!=="pending").map(s=>({t:s.decided_at||s.proposed_at,l:hrName(s)+" · "+hrAmt(s.amount,s.currency)+" "+s.cycle.toLowerCase(),st:s.status,by:s.decided_label||hrWho(s.decided_by),note:s.decision_note}))].sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,20);
+  const lab={paid:"Paid",approved:"Confirmed",confirmed:"Confirmed",rejected:"Declined",filled:"Confirmed · filled",closed:"Confirmed · closed",done:"Approved · done"};
+  return `<div class="head" style="margin-bottom:16px"><div><h2 style="margin:0">HR requests</h2><p class="tag" style="font-size:14px;margin:4px 0 0">Monthly salaries, new roles, pay changes and event budgets from Growfast HR. Nothing goes ahead until you confirm it; HR is notified either way.</p></div><a class="btn" href="https://hr.growfast.agency" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--acc)">Open HR ↗</a></div>
+  ${p.run.length+p.opn.length+p.sal.length+p.evt.length?p.run.map(run).join("")+p.opn.map(opn).join("")+p.sal.map(sal).join("")+p.evt.map(evt).join(""):`<section class="card empty" style="text-align:center">Nothing waiting. New requests from HR appear here straight away.</section>`}
   <section class="card" style="margin-top:18px"><h3 style="margin:0 0 8px">Decided</h3>${done.length?`<div class="hrhist">${done.map(x=>`<div><span>${esc(x.l)}${x.note?` <span class="tag">· ${esc(x.note)}</span>`:""}</span><span class="nowrap"><strong class="${x.st==="rejected"?"dn":"up"}">${lab[x.st]||x.st}</strong> <span class="tag">${esc(x.by)} · ${hrD(x.t)}</span></span></div>`).join("")}</div>`:`<p class="tag">No decisions yet.</p>`}</section>`;
 }
 async function hrDecide(kind,id,ok,btn){const note=(document.getElementById("hn-"+id)?.value||"").trim();
   if(!ok&&!note){toast("Add a short note so HR knows why");document.getElementById("hn-"+id)?.focus();return}
-  btn.disabled=true;const{error}=await sb.rpc(kind==="sal"?"hr_decide_salary":kind==="evt"?"hr_decide_event":"hr_decide_opening",{p_id:id,p_confirm:ok,p_note:note});
+  btn.disabled=true;const{error}=kind==="paid"?await sb.rpc("hr_payrun_paid",{p_id:id,p_note:note}):await sb.rpc(kind==="sal"?"hr_decide_salary":kind==="evt"?"hr_decide_event":kind==="run"?"hr_decide_payrun":"hr_decide_opening",{p_id:id,p_confirm:ok,p_note:note});
   if(error){btn.disabled=false;toast("Couldn't save: "+error.message);return}
-  toast(ok?"Confirmed — HR has been told":"Declined — HR has been told");loadHR()}
+  toast(kind==="paid"?"Marked as paid — HR has been told":kind==="run"&&!ok?"Sent back — HR has been told":ok?"Confirmed — HR has been told":"Declined — HR has been told");loadHR()}
+document.addEventListener("click",async e=>{const c=e.target.closest("[data-hrcopy]");if(!c)return;const r=HR.run.find(x=>x.id===c.dataset.hrcopy);if(!r)return;
+  const txt=["Name\tAmount",...(r.lines||[]).filter(l=>l.include!==false).map(l=>l.name+"\t"+Math.round(n(l.final)))].join("\n");try{await navigator.clipboard.writeText(txt);toast("Copied — paste into a sheet or your bank's bulk upload")}catch(_){toast("Copy is blocked here")}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-hr]");if(!b)return;const v=b.dataset.hr;
   if(v==="open"){S.tab="hr";try{localStorage.setItem("ledger-tab","hr")}catch(_){}render();window.scrollTo(0,0);return}
   const[k,id,ok]=v.split(":");hrDecide(k,id,ok==="1",b)});
@@ -1212,7 +1227,7 @@ function render(){
   const signed=S.mode==="db";document.body.classList.toggle("anon",!signed);document.getElementById("acct").hidden=!signed;
   if(S.mode==="auth"){app.innerHTML=viewAuth();return}
   if(S.mode==="loading")return;
-  const hn=hrPend().sal.length+hrPend().opn.length+hrPend().evt.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
+  const hn=hrPend().sal.length+hrPend().opn.length+hrPend().evt.length+hrPend().run.length,hb=document.getElementById("hrN");if(hb){hb.hidden=!hn;hb.textContent=hn}
   {const hb2=document.getElementById("hrN2"),mb=document.getElementById("moreN");if(hb2){hb2.hidden=!hn;hb2.textContent=hn}if(mb){mb.hidden=!hn;mb.textContent=hn}
    const inMore=["team","expenses","hr"].includes(S.tab);document.querySelectorAll("[data-mt]").forEach(b=>b.setAttribute("aria-selected",b.dataset.mt===S.tab||(b.dataset.mt==="more"&&inMore)))}
   pjBadge();
